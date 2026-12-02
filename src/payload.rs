@@ -58,6 +58,11 @@ pub struct FileChanged {
     /// Removed files.
     #[serde(default)]
     pub deleted: Vec<String>,
+    /// The Meta Workspace member the paths belong to: they are then relative
+    /// to that member's folder, not to the workspace root. Unset for the
+    /// workspace itself, as before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub member: Option<String>,
 }
 payload!(FileChanged => topics::FILE_CHANGED);
 
@@ -201,6 +206,11 @@ pub struct AskRequest {
     /// Earlier turns of the conversation, oldest first (`brok chat`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub history: Vec<ChatTurn>,
+    /// How to answer: a workflow of the agent's orchestration (`review`,
+    /// `panel`). Unset: the agent's own default. Agents without
+    /// orchestration ignore it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workflow: Option<String>,
 }
 
 /// Who said a [`ChatTurn`].
@@ -265,6 +275,23 @@ pub struct AskDone {
     /// Context sources fed to the model.
     #[serde(default)]
     pub sources: Vec<SourceRef>,
+    /// The model calls a workflow made, in order, when the answer came from
+    /// one. Counts and names only, never text. Empty for a single answer.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub steps: Vec<RunStep>,
+}
+
+/// One model call of a workflow.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RunStep {
+    /// The role it served (`primary`, `planner`, `reviewer`, `synthesizer`).
+    pub role: String,
+    /// Provider key.
+    pub provider: String,
+    /// Model name.
+    pub model: String,
+    /// Whether the call produced an answer.
+    pub ok: bool,
 }
 payload!(AskDone => topics::AGENT_ASK_DONE);
 
@@ -371,5 +398,32 @@ mod tests {
         let json = serde_json::to_value(&wide).unwrap();
         assert_eq!(json["scope"], "workspace");
         assert_eq!(serde_json::from_value::<SearchRequest>(json).unwrap(), wide);
+    }
+
+    #[test]
+    fn the_fields_of_0_4_are_additive() {
+        use serde_json::json;
+        // Payloads of 0.3 still parse, and nothing new is written when unused.
+        let old: FileChanged = serde_json::from_value(json!({ "changed": ["a.rs"], "deleted": [] })).unwrap();
+        assert_eq!(old.member, None);
+        assert!(serde_json::to_value(&old).unwrap().get("member").is_none());
+        let ask: AskRequest = serde_json::from_value(json!({ "prompt": "q" })).unwrap();
+        assert_eq!(ask.workflow, None);
+        assert!(serde_json::to_value(&ask).unwrap().get("workflow").is_none());
+        let done: AskDone = serde_json::from_value(json!({ "provider": "p", "model": "m" })).unwrap();
+        assert!(done.steps.is_empty());
+        assert!(serde_json::to_value(&done).unwrap().get("steps").is_none());
+
+        // And they round trip.
+        let member =
+            FileChanged { changed: vec!["src/api.rs".into()], member: Some("api".into()), ..Default::default() };
+        assert_eq!(serde_json::from_value::<FileChanged>(serde_json::to_value(&member).unwrap()).unwrap(), member);
+        let steps = AskDone {
+            provider: "p".into(),
+            model: "m".into(),
+            sources: vec![],
+            steps: vec![RunStep { role: "reviewer".into(), provider: "p".into(), model: "m".into(), ok: true }],
+        };
+        assert_eq!(serde_json::from_value::<AskDone>(serde_json::to_value(&steps).unwrap()).unwrap(), steps);
     }
 }
