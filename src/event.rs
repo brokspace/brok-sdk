@@ -77,7 +77,7 @@ mod tests {
 
     #[test]
     fn typed_roundtrip() {
-        let payload = FileChanged { changed: vec!["src/main.rs".into()], deleted: vec![] };
+        let payload = FileChanged { changed: vec!["src/main.rs".into()], ..Default::default() };
         let event = Event::from_payload(&payload).unwrap();
         assert_eq!(event.topic.as_str(), "file:changed");
         assert_eq!(event.decode::<FileChanged>().unwrap(), payload);

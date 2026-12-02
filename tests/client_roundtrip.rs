@@ -50,7 +50,7 @@ async fn fake_bus(mut listener: Listener) {
         match frame {
             ClientFrame::Subscribe { .. } => {
                 let event =
-                    Event::from_payload(&FileChanged { changed: vec!["a.rs".into()], deleted: vec![] }).unwrap();
+                    Event::from_payload(&FileChanged { changed: vec!["a.rs".into()], ..Default::default() }).unwrap();
                 framed.send(ServerFrame::Event { event }).await.unwrap();
             }
             ClientFrame::Publish { event } if event.topic.namespace() == "forbidden" => {
@@ -89,7 +89,14 @@ async fn pubsub_and_request_reply() {
     let event = tokio::time::timeout(Duration::from_secs(5), inbox.recv()).await.unwrap().unwrap();
     assert_eq!(event.decode::<FileChanged>().unwrap().changed, vec!["a.rs"]);
 
-    let ask = AskRequest { prompt: "hello".into(), provider: None, context_chunks: None, skill: None, history: vec![] };
+    let ask = AskRequest {
+        prompt: "hello".into(),
+        provider: None,
+        context_chunks: None,
+        skill: None,
+        history: vec![],
+        workflow: None,
+    };
     let mut replies = client.request(Event::from_payload(&ask).unwrap()).await.unwrap();
     let mut answer = String::new();
     for _ in 0..2 {
@@ -133,7 +140,7 @@ async fn flooding_bus(mut listener: Listener, count: usize, bytes: usize) {
     let Some(Ok(ClientFrame::Subscribe { .. })) = framed.next().await else { panic!("expected subscribe") };
     for i in 0..count {
         let changed = vec![i.to_string(), "x".repeat(bytes)];
-        let event = Event::from_payload(&FileChanged { changed, deleted: vec![] }).unwrap();
+        let event = Event::from_payload(&FileChanged { changed, ..Default::default() }).unwrap();
         framed.send(ServerFrame::Event { event }).await.unwrap();
     }
     let _ = framed.next().await; // wait for the client to leave
