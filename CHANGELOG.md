@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-02
+
 ### Added
 
 - `FileChanged.member`: the Meta Workspace member the paths belong to (relative to that member). Unset for the workspace itself (brokspace/brok-agent#90).
