@@ -6,6 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `FileChanged.member`: the Meta Workspace member the paths belong to (relative to that member). Unset for the workspace itself (brokspace/brok-agent#90).
+- `AskRequest.workflow`: the workflow to answer with, for agents that orchestrate models (brokspace/brok#166).
+- `AskDone.steps` and `RunStep`: the model calls a workflow made (role, provider, model, whether it answered), counts and names only (brokspace/brok-agent#54).
+
+All three are optional and skipped when unused, so 0.3 payloads parse and old shards ignore them. Code that builds these structs with a literal needs the new fields (or `..Default::default()`), hence 0.4.
+
 ## [0.3.2] - 2026-11-28
 
 ### Added
