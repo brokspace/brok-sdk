@@ -266,7 +266,7 @@ pub struct SourceRef {
 }
 
 /// The answer finished successfully.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AskDone {
     /// Provider key used.
     pub provider: String,
@@ -279,6 +279,22 @@ pub struct AskDone {
     /// one. Counts and names only, never text. Empty for a single answer.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub steps: Vec<RunStep>,
+    /// Tokens the provider reported for this answer, summed over the model
+    /// calls of a workflow. Absent when the provider reported none (an
+    /// estimate is never sent here).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usage: Option<TokenUsage>,
+}
+
+/// Token counts reported by a model provider. Counts only, never text.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TokenUsage {
+    /// Tokens of the prompt (instructions, history, context and question).
+    #[serde(default)]
+    pub input_tokens: u64,
+    /// Tokens the model generated.
+    #[serde(default)]
+    pub output_tokens: u64,
 }
 
 /// One model call of a workflow.
@@ -401,6 +417,28 @@ mod tests {
     }
 
     #[test]
+    fn usage_is_optional_and_counts_only() {
+        use serde_json::json;
+        // An answer of an agent that does not report usage parses, and none is written.
+        let old: AskDone = serde_json::from_value(json!({ "provider": "p", "model": "m", "sources": [] })).unwrap();
+        assert_eq!(old.usage, None);
+        assert!(serde_json::to_value(&old).unwrap().get("usage").is_none());
+
+        let done = AskDone {
+            provider: "p".into(),
+            model: "m".into(),
+            usage: Some(TokenUsage { input_tokens: 1200, output_tokens: 80 }),
+            ..Default::default()
+        };
+        let json = serde_json::to_value(&done).unwrap();
+        assert_eq!(json["usage"], json!({ "input_tokens": 1200, "output_tokens": 80 }));
+        assert_eq!(serde_json::from_value::<AskDone>(json).unwrap(), done);
+        // A provider that reports only one of the two still parses.
+        let partial: TokenUsage = serde_json::from_value(json!({ "output_tokens": 5 })).unwrap();
+        assert_eq!(partial, TokenUsage { input_tokens: 0, output_tokens: 5 });
+    }
+
+    #[test]
     fn the_fields_of_0_4_are_additive() {
         use serde_json::json;
         // Payloads of 0.3 still parse, and nothing new is written when unused.
@@ -423,6 +461,7 @@ mod tests {
             model: "m".into(),
             sources: vec![],
             steps: vec![RunStep { role: "reviewer".into(), provider: "p".into(), model: "m".into(), ok: true }],
+            usage: None,
         };
         assert_eq!(serde_json::from_value::<AskDone>(serde_json::to_value(&steps).unwrap()).unwrap(), steps);
     }
