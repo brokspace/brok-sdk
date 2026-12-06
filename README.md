@@ -47,6 +47,15 @@ walks through a complete one. Or start from the
 [brok-shard-template](https://github.com/brokspace/brok-shard-template), a tested project with CI and release
 automation (`brok shard new my-shard`).
 
+## Other languages
+
+The protocol is language-neutral: length-prefixed JSON frames over a Unix domain socket or a Windows named
+pipe, with the endpoint and token in the environment. This crate is the Rust implementation; a shard in any
+language can speak the same protocol directly, as
+[shards in other languages](https://github.com/brokspace/brok/blob/staging/docs/shards-other-languages.md)
+explains. Thin SDKs for TypeScript, Python and Java, with a conformance suite, are planned in
+[#37](https://github.com/brokspace/brok-sdk/issues/37).
+
 ## What is inside
 
 | Module | Purpose |

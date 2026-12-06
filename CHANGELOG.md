@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The README says the protocol is language-neutral and links to the guide for shards in other languages and to the planned SDKs ([#37](https://github.com/brokspace/brok-sdk/issues/37)).
+
 ## [0.5.0] - 2026-12-06
 
 ### Added
