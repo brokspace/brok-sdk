@@ -6,6 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `AskDone.usage` and `TokenUsage`: the input and output tokens the provider reported for an answer, summed over the calls of a workflow; counts only. Optional and skipped when unset, so 0.4 payloads parse and old shards and clients ignore it (brokspace/brok#71, brokspace/brok-agent#23).
+- `AskDone` derives `Default`, so code that builds it can use `..Default::default()` and is not broken by later optional fields.
+
+Code that builds `AskDone` with a struct literal needs the new field (`usage: None`) or `..Default::default()`, hence a minor (0.x) bump.
+
 ## [0.4.0] - 2026-12-02
 
 ### Added
