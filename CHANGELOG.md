@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-06
+
 ### Added
 
 - `AskDone.usage` and `TokenUsage`: the input and output tokens the provider reported for an answer, summed over the calls of a workflow; counts only. Optional and skipped when unset, so 0.4 payloads parse and old shards and clients ignore it (brokspace/brok#71, brokspace/brok-agent#23).
