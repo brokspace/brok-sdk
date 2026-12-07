@@ -64,6 +64,7 @@ explains. Thin SDKs for TypeScript, Python and Java, with a conformance suite, a
 | `payload` | Typed payloads for the well-known topics (`FileChanged`, `SearchRequest`, `AskRequest`, …) and the `Payload` trait for your own |
 | `event` / `topic` | The event envelope and topic/pattern validation (`file:*`, `agent:ask.*`) |
 | `manifest` | `ShardManifest`: parse, validate (all errors at once), capability report |
+| `guard` | `Guard`: keep your own file access inside the declared paths ([not a security boundary](#guardrails)) |
 | `frame` / `codec` | Wire format: length-prefixed JSON frames, 16 MiB cap |
 | `transport` | Unix domain sockets / Windows named pipes behind one API |
 | `env` | Environment variables set by `brok run` |
@@ -86,6 +87,21 @@ async fn related_code(client: &BrokClient) -> Result<(), ClientError> {
 ```
 
 Replies are routed by the bus to the requester only.
+
+## Guardrails
+
+`Guard` helps a shard keep its own code inside what `shard.json` declares:
+
+```rust,ignore
+let guard = Guard::from_env()?; // fails unless `brok run` started the shard
+let path = guard.read_path("src/main.rs")?; // refused outside `permissions.filesystem.read`
+client.emit(&guard.refusals()).await?; // counts only; list `guard:refused` in `publishes_to`
+```
+
+**It is not a security boundary.** Permissions are consent, not protection, until the operating system enforces
+them ([brokspace/brok#6](https://github.com/brokspace/brok/issues/6)). Code that does not ask the guard can open any
+file you can, anyone can set the variables it reads, a link changed after a check is not seen, and the network and
+programs are not covered.
 
 ## Your own events
 

@@ -8,6 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `Guard`: cooperative guardrails for a shard's own code. `from_env` fails when `brok run` did not start the shard, `read_path` and `write_path` refuse paths outside the declared ones (including `..` and links that lead out), and `refusals` counts what was refused, published as `GuardRefusals` on `guard:refused` (counts only, never paths). It is not a security boundary: permissions are consent, not protection, until brokspace/brok#6 ([#36](https://github.com/brokspace/brok-sdk/issues/36)).
 - `ShardManifest.purpose` and `purpose` in `shard.schema.json`: why a shard exists, in a few sentences. Optional and left out when unset, so existing manifests parse and serialize as before. When present it must not be empty. Readers built on 0.5 or older (and brok 0.21 and older) refuse a manifest that has it, so authors who support them keep it out ([#42](https://github.com/brokspace/brok-sdk/issues/42), brokspace/brok#455).
 
 Code that builds `ShardManifest` with a struct literal needs the new field (`purpose: None`), hence a minor (0.x) bump.

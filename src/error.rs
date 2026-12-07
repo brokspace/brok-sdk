@@ -32,6 +32,23 @@ pub enum ManifestError {
     Invalid(Vec<String>),
 }
 
+/// Why a [`crate::Guard`] said no. It is a convention the shard follows, not a
+/// security boundary.
+#[derive(Debug, thiserror::Error)]
+pub enum GuardError {
+    /// A variable `brok run` sets is missing or unusable.
+    #[error("{0} is not set; start this shard with `brok run`")]
+    NotLaunched(&'static str),
+    /// The path is not inside a declared path.
+    #[error("refused to {access} `{}`: not inside a path declared in shard.json", .path.display())]
+    Refused {
+        /// `read` or `write`.
+        access: &'static str,
+        /// The path as the shard gave it.
+        path: std::path::PathBuf,
+    },
+}
+
 /// Errors produced by [`crate::BrokClient`].
 #[derive(Debug, thiserror::Error)]
 pub enum ClientError {
