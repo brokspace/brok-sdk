@@ -26,6 +26,11 @@
     "description": {
       "type": "string"
     },
+    "purpose": {
+      "type": "string",
+      "pattern": "\\S",
+      "description": "Why the shard exists, in a few sentences. Readers built on brok-sdk 0.5 or older refuse a manifest that has it."
+    },
     "authors": {
       "type": "array",
       "items": {
