@@ -45,6 +45,12 @@ pub struct ShardManifest {
     /// One line description.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub description: String,
+    /// Why the shard exists, in a few sentences. When present it is not empty.
+    ///
+    /// Readers built on `brok-sdk` 0.5 or older refuse a manifest that has it,
+    /// as they refuse any field they do not know: leave it out to support them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub purpose: Option<String>,
     /// Authors.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub authors: Vec<String>,
@@ -216,6 +222,9 @@ impl ShardManifest {
                 }
             }
         }
+        if self.purpose.as_deref().is_some_and(|text| text.trim().is_empty()) {
+            errors.push("purpose must be text that is not empty; leave it out otherwise".to_owned());
+        }
         for dir in &self.skills {
             check_relative("skills", dir, &mut errors);
         }
@@ -372,6 +381,35 @@ mod tests {
     fn rejects_unknown_fields() {
         let json = SAMPLE.replace("\"runtime\"", "\"runtim\"");
         assert!(matches!(ShardManifest::from_json(&json), Err(ManifestError::Parse(_))));
+    }
+
+    #[test]
+    fn purpose_is_optional_and_never_empty() {
+        let with = |purpose: &str| SAMPLE.replace("\"runtime\"", &format!("\"purpose\": {purpose}, \"runtime\""));
+        let m = ShardManifest::from_json(&with("\"Keep licenses in order\"")).unwrap();
+        assert_eq!(m.purpose.as_deref(), Some("Keep licenses in order"));
+        assert_eq!(ShardManifest::from_json(&m.to_json_pretty()).unwrap(), m);
+
+        // Unset stays unwritten, so older readers still accept the manifest.
+        for json in [SAMPLE.to_owned(), with("null")] {
+            let m = ShardManifest::from_json(&json).unwrap();
+            assert_eq!(m.purpose, None);
+            assert!(!m.to_json_pretty().contains("purpose"));
+        }
+
+        assert!(matches!(ShardManifest::from_json(&with("\" \"")), Err(ManifestError::Invalid(_))));
+        assert!(matches!(ShardManifest::from_json(&with("1")), Err(ManifestError::Parse(_))));
+    }
+
+    #[test]
+    fn the_schema_knows_every_field_that_is_written() {
+        let schema: serde_json::Value = serde_json::from_str(include_str!("../shard.schema.json")).unwrap();
+        let mut m = ShardManifest::from_json(SAMPLE).unwrap();
+        m.purpose = Some("Audit".to_owned());
+        let written: serde_json::Value = serde_json::from_str(&m.to_json_pretty()).unwrap();
+        for field in written.as_object().unwrap().keys() {
+            assert!(schema["properties"].get(field).is_some(), "{field} is missing from shard.schema.json");
+        }
     }
 
     #[test]

@@ -6,6 +6,12 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `ShardManifest.purpose` and `purpose` in `shard.schema.json`: why a shard exists, in a few sentences. Optional and left out when unset, so existing manifests parse and serialize as before. When present it must not be empty. Readers built on 0.5 or older (and brok 0.21 and older) refuse a manifest that has it, so authors who support them keep it out ([#42](https://github.com/brokspace/brok-sdk/issues/42), brokspace/brok#455).
+
+Code that builds `ShardManifest` with a struct literal needs the new field (`purpose: None`), hence a minor (0.x) bump.
+
 ### Changed
 
 - The README says the protocol is language-neutral and links to the guide for shards in other languages and to the planned SDKs ([#37](https://github.com/brokspace/brok-sdk/issues/37)).
