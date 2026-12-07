@@ -46,6 +46,8 @@ pub mod topics {
     pub const SYSTEM_SHUTDOWN: &str = "system:shutdown";
     /// Whoever asked has left ([`super::RequestCancelled`]).
     pub const SYSTEM_REQUEST_CANCELLED: &str = "system:request.cancelled";
+    /// Paths a shard's guard refused ([`super::GuardRefusals`]).
+    pub const GUARD_REFUSED: &str = "guard:refused";
 }
 
 /// Files changed in the workspace. Paths are relative to the workspace root
@@ -365,6 +367,24 @@ pub struct RequestCancelled {
 }
 payload!(RequestCancelled => topics::SYSTEM_REQUEST_CANCELLED);
 
+/// How many paths a shard's [`Guard`](crate::Guard) refused since it started:
+/// totals and counts only, never the paths. The bus names the sender in
+/// [`Event::source`](crate::Event::source).
+///
+/// A shard publishes it about itself, so it is a debugging aid, not an audit
+/// record. The manifest must list the topic in `publishes_to`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct GuardRefusals {
+    /// Refused read paths.
+    #[serde(default)]
+    pub read: u64,
+    /// Refused write paths.
+    #[serde(default)]
+    pub write: u64,
+}
+payload!(GuardRefusals => topics::GUARD_REFUSED);
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -384,6 +404,7 @@ mod tests {
             ReviewResult::TOPIC,
             Shutdown::TOPIC,
             RequestCancelled::TOPIC,
+            GuardRefusals::TOPIC,
         ] {
             Topic::new(topic).unwrap();
         }
