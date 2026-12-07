@@ -50,11 +50,18 @@ automation (`brok shard new my-shard`).
 ## Other languages
 
 The protocol is language-neutral: length-prefixed JSON frames over a Unix domain socket or a Windows named
-pipe, with the endpoint and token in the environment. This crate is the Rust implementation; a shard in any
-language can speak the same protocol directly, as
-[shards in other languages](https://github.com/brokspace/brok/blob/staging/docs/shards-other-languages.md)
-explains. Thin SDKs for TypeScript, Python and Java, with a conformance suite, are planned in
-[#37](https://github.com/brokspace/brok-sdk/issues/37).
+pipe, with the endpoint and token in the environment. It is specified in [docs/protocol.md](docs/protocol.md),
+including the Windows named pipe, and the [conformance suite](conformance/README.md) checks an implementation
+in any language:
+
+```sh
+cargo run --example conformance -- <your program>
+```
+
+This crate is the Rust SDK. For Python, TypeScript and Java there are reference shards in
+[`conformance/clients`](conformance/clients) and a
+[guide](https://github.com/brokspace/brok/blob/staging/docs/shards-other-languages.md); packaged SDKs are
+planned in [#37](https://github.com/brokspace/brok-sdk/issues/37).
 
 ## What is inside
 
