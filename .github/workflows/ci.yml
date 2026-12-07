@@ -46,6 +46,28 @@ jobs:
         run: cargo clippy --all-targets -- -D warnings
       - name: Test
         run: cargo test
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.x"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      # The Rust SDK and the reference shards pass the same suite on every system.
+      - name: Conformance
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo build --examples
+          javac -d target/conformance-java conformance/clients/java/*.java
+          suite=target/debug/examples/conformance
+          echo "== rust" && "$suite" target/debug/examples/conformance_shard
+          echo "== python" && "$suite" python conformance/clients/python/conformance_shard.py
+          echo "== typescript" && "$suite" node conformance/clients/typescript/conformance-shard.mts
+          echo "== java" && "$suite" java -cp target/conformance-java ConformanceShard
       - name: Docs
         if: matrix.os == 'ubuntu-latest'
         env:
