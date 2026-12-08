@@ -9,6 +9,8 @@
 //! - [`event`] / [`topic`]: the event envelope and topic addressing rules.
 //! - [`payload`]: typed payloads for the well-known Brokspace topics.
 //! - [`manifest`]: the `shard.json` schema and its validation rules.
+//! - [`guard`]: cooperative path checks for a shard's own code (not a
+//!   security boundary).
 //! - [`client`]: an async client that connects to the bus, with pub/sub and
 //!   request/reply helpers.
 //! - [`transport`] / [`codec`]: the cross-platform IPC transport (Unix domain
@@ -36,6 +38,7 @@ pub mod env;
 pub mod error;
 pub mod event;
 pub mod frame;
+pub mod guard;
 mod inbox;
 pub mod manifest;
 pub mod payload;
@@ -43,9 +46,10 @@ pub mod topic;
 pub mod transport;
 
 pub use client::{BrokClient, ConnectOptions, Inbox, Replies};
-pub use error::{ClientError, ManifestError, TopicError};
+pub use error::{ClientError, GuardError, ManifestError, TopicError};
 pub use event::Event;
 pub use frame::{ClientFrame, ErrorCode, MemberInfo, ServerFrame, ShardContext, Welcome};
+pub use guard::Guard;
 pub use manifest::ShardManifest;
 pub use payload::Payload;
 pub use topic::{Topic, TopicPattern};

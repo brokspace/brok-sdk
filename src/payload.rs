@@ -30,6 +30,10 @@ pub mod topics {
     pub const INDEX_SEARCH: &str = "index:search";
     /// Search reply ([`super::SearchResults`]).
     pub const INDEX_SEARCH_RESULT: &str = "index:search.result";
+    /// Context Pack request handled by the index service ([`super::PackRequest`]).
+    pub const INDEX_PACK: &str = "index:pack";
+    /// Context Pack reply ([`super::PackReply`]).
+    pub const INDEX_PACK_RESULT: &str = "index:pack.result";
     /// The index finished an update ([`super::IndexUpdated`]).
     pub const INDEX_UPDATED: &str = "index:updated";
     /// Question for the agent ([`super::AskRequest`]).
@@ -46,6 +50,8 @@ pub mod topics {
     pub const SYSTEM_SHUTDOWN: &str = "system:shutdown";
     /// Whoever asked has left ([`super::RequestCancelled`]).
     pub const SYSTEM_REQUEST_CANCELLED: &str = "system:request.cancelled";
+    /// Paths a shard's guard refused ([`super::GuardRefusals`]).
+    pub const GUARD_REFUSED: &str = "guard:refused";
 }
 
 /// Files changed in the workspace. Paths are relative to the workspace root
@@ -175,6 +181,236 @@ pub struct SearchResults {
 }
 payload!(SearchResults => topics::INDEX_SEARCH_RESULT);
 
+/// Asks the index service for a Context Pack: what bears on one task, as
+/// `brok pack` and the MCP tool `brok_pack` build it. Publishing `index:pack`
+/// must be allowed by the shard's `publishes_to`. A pack holds what matches of
+/// the code, memories (private and global ones included, as search does), ADR
+/// files and recent commit subjects.
+///
+/// Only a runtime that lists `index:pack` in [`crate::env::REQUESTS`] answers:
+/// with an older one nobody does.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct PackRequest {
+    /// The task, in words.
+    pub task: String,
+    /// Files or folders it is about, relative to the workspace root.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub paths: Vec<String>,
+    /// Functions, types and other names it is about.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub symbols: Vec<String>,
+    /// At most this many estimated tokens of text; unset, the runtime's default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_tokens: Option<usize>,
+    /// At most this many bytes of text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_bytes: Option<usize>,
+}
+payload!(PackRequest => topics::INDEX_PACK);
+
+impl PackRequest {
+    /// A pack for `task` with the runtime's default limits.
+    pub fn new(task: impl Into<String>) -> Self {
+        Self { task: task.into(), ..Self::default() }
+    }
+
+    /// Names the files or folders the task is about.
+    #[must_use]
+    pub fn paths(mut self, paths: Vec<String>) -> Self {
+        self.paths = paths;
+        self
+    }
+
+    /// Names the symbols the task is about.
+    #[must_use]
+    pub fn symbols(mut self, symbols: Vec<String>) -> Self {
+        self.symbols = symbols;
+        self
+    }
+
+    /// Limits the estimated tokens of the pack's text.
+    #[must_use]
+    pub fn max_tokens(mut self, max_tokens: Option<usize>) -> Self {
+        self.max_tokens = max_tokens;
+        self
+    }
+
+    /// Limits the bytes of the pack's text.
+    #[must_use]
+    pub fn max_bytes(mut self, max_bytes: Option<usize>) -> Self {
+        self.max_bytes = max_bytes;
+        self
+    }
+}
+
+/// Reply to a [`PackRequest`]: the pack, or why there is none.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct PackReply {
+    /// The pack.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pack: Option<ContextPack>,
+    /// Why the request could not be answered.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+payload!(PackReply => topics::INDEX_PACK_RESULT);
+
+/// A Context Pack, the document `brok pack --json` prints. `schema` is 1: it
+/// grows when a field is removed or changes meaning, not when one is added.
+/// Words such as `section`, `standing` and `status` are strings, so a new value
+/// does not break a reader.
+///
+/// Everything copied from sources is untrusted data: put `text` in a prompt as
+/// it is, not your own rendering of the items.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+#[non_exhaustive]
+pub struct ContextPack {
+    /// Version of this shape.
+    pub schema: u32,
+    /// The task, secrets masked.
+    pub task: String,
+    /// The paths it was built for.
+    pub paths: Vec<String>,
+    /// The symbols looked up.
+    pub symbols: Vec<String>,
+    /// The state of the index behind it.
+    pub index: PackIndex,
+    /// The limits applied to `text`.
+    pub limits: PackLimits,
+    /// Estimated tokens of `text`.
+    pub estimated_tokens: usize,
+    /// Bytes of `text`.
+    pub bytes: usize,
+    /// What is in it, in the order of `text`.
+    pub items: Vec<PackItem>,
+    /// What matched and is not in it.
+    pub omitted: PackOmitted,
+    /// What could not be done.
+    pub notes: Vec<String>,
+    /// The pack as text for a prompt, within the limits.
+    pub text: String,
+}
+
+/// The state of the index behind a [`ContextPack`].
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+#[non_exhaustive]
+pub struct PackIndex {
+    /// `current`, `stale`, `partial` or `missing`.
+    pub status: String,
+    /// Files that differ from the index.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub stale_files: Vec<String>,
+}
+
+/// The limits a [`ContextPack`] was built with.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+#[non_exhaustive]
+pub struct PackLimits {
+    /// Estimated tokens of the text.
+    pub max_tokens: usize,
+    /// Bytes of the text.
+    pub max_bytes: usize,
+}
+
+/// One thing in a [`ContextPack`].
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+#[non_exhaustive]
+pub struct PackItem {
+    /// `decisions`, `risks`, `conventions`, `code` or `changes`.
+    pub section: String,
+    /// `code`, `test`, `doc`, `commit`, or the kind of a memory.
+    pub kind: String,
+    /// What to cite it by: `path:start-end`, `<scope>:<id>`, `adr:<id>`,
+    /// `commit:<hash>`.
+    #[serde(rename = "ref")]
+    pub reference: String,
+    /// A title, a symbol or a commit subject.
+    pub title: String,
+    /// The scope of knowledge; absent for code and commits.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scope: Option<String>,
+    /// The memory id, or the name of the ADR file.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    /// The linked workspace it comes from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub link: Option<String>,
+    /// Its file.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    /// First line, only when the file is what was indexed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub start_line: Option<u32>,
+    /// Last line.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub end_line: Option<u32>,
+    /// When a commit was made or knowledge last changed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub date: Option<String>,
+    /// How far it can be relied on: `confirmed`, `repository` or `suggestion`.
+    pub standing: String,
+    /// `active`, `needs-review`, `stale` or `superseded`.
+    pub status: String,
+    /// The file changed since it was indexed.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub index_stale: bool,
+    /// Why it is here.
+    pub why: Vec<String>,
+    /// What knowledge is linked to, as in the JSON of memories.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub evidence: Vec<serde_json::Value>,
+    /// Why it should be reviewed, as in the JSON of memories.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub signals: Vec<serde_json::Value>,
+    /// What it replaces.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub supersedes: Vec<String>,
+    /// What replaced it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub superseded_by: Vec<String>,
+    /// The text, or an excerpt of it.
+    pub content: String,
+    /// `content` is a part of the whole.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub truncated: bool,
+    /// Of its part of the text.
+    pub estimated_tokens: usize,
+}
+
+/// What a [`ContextPack`] left out.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+#[non_exhaustive]
+pub struct PackOmitted {
+    /// All of it.
+    pub total: usize,
+    /// How many for each reason (`size`, `section-limit`, `low-relevance`,
+    /// `duplicate`, `superseded`, `gone`).
+    pub by_reason: std::collections::BTreeMap<String, usize>,
+    /// Some of them by name.
+    pub items: Vec<PackLeft>,
+}
+
+/// One thing a [`ContextPack`] left out.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+#[non_exhaustive]
+pub struct PackLeft {
+    /// As the item would have been named.
+    #[serde(rename = "ref")]
+    pub reference: String,
+    /// Where it would have been.
+    pub section: String,
+    /// Why not.
+    pub reason: String,
+}
+
 /// Emitted after the index applied an update.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IndexUpdated {
@@ -256,9 +492,9 @@ payload!(AskChunk => topics::AGENT_ASK_CHUNK);
 pub struct SourceRef {
     /// Workspace relative path.
     pub path: String,
-    /// 1-based first line.
+    /// 1-based first line; 0 when the source has no line numbers.
     pub start_line: u32,
-    /// 1-based last line.
+    /// 1-based last line; 0 when the source has no line numbers.
     pub end_line: u32,
     /// Symbol name when known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -284,6 +520,41 @@ pub struct AskDone {
     /// estimate is never sent here).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub usage: Option<TokenUsage>,
+    /// Whether a Context Pack was part of the prompt, when the agent looked for
+    /// one. Counts and a reason, never text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pack: Option<PackUse>,
+}
+
+/// What became of the Context Pack of an answer ([`AskDone::pack`]).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+#[non_exhaustive]
+pub struct PackUse {
+    /// Whether the pack was part of the prompt.
+    pub used: bool,
+    /// Items of the pack in the prompt.
+    pub items: usize,
+    /// Everything the pack left out (`omitted.total`), weak matches and
+    /// duplicates included.
+    pub omitted: usize,
+    /// Of those, what did not fit in the size limit.
+    pub cut_to_fit: usize,
+    /// Why no pack was used.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+impl PackUse {
+    /// A pack that is part of the prompt.
+    pub fn included(items: usize, omitted: usize, cut_to_fit: usize) -> Self {
+        Self { used: true, items, omitted, cut_to_fit, reason: None }
+    }
+
+    /// No pack, and why.
+    pub fn not_used(reason: impl Into<String>) -> Self {
+        Self { reason: Some(reason.into()), ..Self::default() }
+    }
 }
 
 /// Token counts reported by a model provider. Counts only, never text.
@@ -365,6 +636,24 @@ pub struct RequestCancelled {
 }
 payload!(RequestCancelled => topics::SYSTEM_REQUEST_CANCELLED);
 
+/// How many paths a shard's [`Guard`](crate::Guard) refused since it started:
+/// totals and counts only, never the paths. The bus names the sender in
+/// [`Event::source`](crate::Event::source).
+///
+/// A shard publishes it about itself, so it is a debugging aid, not an audit
+/// record. The manifest must list the topic in `publishes_to`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct GuardRefusals {
+    /// Refused read paths.
+    #[serde(default)]
+    pub read: u64,
+    /// Refused write paths.
+    #[serde(default)]
+    pub write: u64,
+}
+payload!(GuardRefusals => topics::GUARD_REFUSED);
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -384,6 +673,7 @@ mod tests {
             ReviewResult::TOPIC,
             Shutdown::TOPIC,
             RequestCancelled::TOPIC,
+            GuardRefusals::TOPIC,
         ] {
             Topic::new(topic).unwrap();
         }
@@ -462,7 +752,53 @@ mod tests {
             sources: vec![],
             steps: vec![RunStep { role: "reviewer".into(), provider: "p".into(), model: "m".into(), ok: true }],
             usage: None,
+            pack: None,
         };
         assert_eq!(serde_json::from_value::<AskDone>(serde_json::to_value(&steps).unwrap()).unwrap(), steps);
+    }
+
+    #[test]
+    fn a_pack_request_and_reply_round_trip() {
+        use serde_json::json;
+        assert_eq!(serde_json::to_value(PackRequest::new("t")).unwrap(), json!({ "task": "t" }));
+        let request = PackRequest::new("t").paths(vec!["src".into()]).max_tokens(Some(700));
+        let sent = serde_json::to_value(&request).unwrap();
+        assert_eq!(sent, json!({ "task": "t", "paths": ["src"], "max_tokens": 700 }));
+        assert_eq!(serde_json::from_value::<PackRequest>(sent).unwrap(), request);
+
+        // The names of `brok pack --json`; a field added later is ignored.
+        let document = json!({
+            "pack": {
+                "schema": 1, "text": "# Context Pack", "later": true,
+                "index": { "status": "current" },
+                "items": [{ "section": "decisions", "kind": "decision", "ref": "shared:a",
+                            "standing": "repository", "status": "stale", "path": "a.md", "content": "c" }],
+                "omitted": { "total": 3, "by_reason": { "size": 1 },
+                             "items": [{ "ref": "shared:b", "section": "decisions", "reason": "size" }] }
+            }
+        });
+        let reply: PackReply = serde_json::from_value(document).unwrap();
+        let pack = reply.pack.clone().unwrap();
+        assert_eq!((pack.items[0].reference.as_str(), pack.items[0].status.as_str()), ("shared:a", "stale"));
+        assert_eq!((pack.omitted.total, pack.omitted.by_reason["size"]), (3, 1));
+        assert_eq!(reply.error, None);
+        let written = serde_json::to_value(&reply).unwrap();
+        assert_eq!(written["pack"]["items"][0]["ref"], "shared:a");
+        assert_eq!(serde_json::from_value::<PackReply>(written).unwrap(), reply);
+        let failed: PackReply = serde_json::from_value(json!({ "error": "no" })).unwrap();
+        assert!(failed.pack.is_none() && failed.error.is_some());
+    }
+
+    #[test]
+    fn the_pack_of_an_answer_is_additive() {
+        use serde_json::json;
+        let old: AskDone = serde_json::from_value(json!({ "provider": "p", "model": "m" })).unwrap();
+        assert_eq!(old.pack, None);
+        assert!(serde_json::to_value(&old).unwrap().get("pack").is_none());
+        let done = AskDone { pack: Some(PackUse::included(2, 5, 1)), ..AskDone::default() };
+        let json = serde_json::to_value(&done).unwrap();
+        assert_eq!(json["pack"], json!({ "used": true, "items": 2, "omitted": 5, "cut_to_fit": 1 }));
+        assert_eq!(serde_json::from_value::<AskDone>(json).unwrap(), done);
+        assert_eq!(serde_json::to_value(PackUse::not_used("why")).unwrap()["reason"], "why");
     }
 }

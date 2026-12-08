@@ -6,6 +6,20 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-08
+
+### Added
+
+- Context Packs over the bus: `PackRequest` (`index:pack`) and `PackReply` (`index:pack.result`) with `ContextPack`, the document of `brok pack --json`. `env::REQUESTS` (`BROK_REQUESTS`) lists the optional requests a runtime answers, so a shard does not wait for one an older brok ignores. Publishing `index:pack` needs it in `publishes_to` (brokspace/brok-agent#115).
+- `AskDone.pack` and `PackUse`: whether a Context Pack was part of an answer's prompt, with how much it left out, or why there was none. Counts and a reason, never text. Optional and skipped when unset (brokspace/brok-agent#115).
+- `SourceRef.start_line` and `end_line` of 0 mean a source without line numbers.
+- A versioned specification of the shard protocol ([docs/protocol.md](docs/protocol.md), protocol 1), including the Windows named pipe for other languages.
+- A conformance suite for shard SDKs in any language (`cargo run --example conformance -- <program>`), with reference shards in Rust, Python, TypeScript and Java that pass it on Linux, macOS and Windows in CI. They are test programs: no package is published ([#37](https://github.com/brokspace/brok-sdk/issues/37)).
+- `Guard`: cooperative guardrails for a shard's own code. `from_env` fails when `brok run` did not start the shard, `read_path` and `write_path` refuse paths outside the declared ones (including `..` and links that lead out), and `refusals` counts what was refused, published as `GuardRefusals` on `guard:refused` (counts only, never paths). It is not a security boundary: permissions are consent, not protection, until brokspace/brok#6 ([#36](https://github.com/brokspace/brok-sdk/issues/36)).
+- `ShardManifest.purpose` and `purpose` in `shard.schema.json`: why a shard exists, in a few sentences. Optional and left out when unset, so existing manifests parse and serialize as before. When present it must not be empty. Readers built on 0.5 or older (and brok 0.21 and older) refuse a manifest that has it, so authors who support them keep it out ([#42](https://github.com/brokspace/brok-sdk/issues/42), brokspace/brok#455).
+
+Code that builds `ShardManifest` or `AskDone` with a struct literal needs the new fields (`purpose: None`; `pack: None` or `..Default::default()`), hence a minor (0.x) bump.
+
 ### Changed
 
 - The README says the protocol is language-neutral and links to the guide for shards in other languages and to the planned SDKs ([#37](https://github.com/brokspace/brok-sdk/issues/37)).

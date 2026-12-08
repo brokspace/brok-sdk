@@ -15,5 +15,10 @@ pub const FS_WRITE: &str = "BROK_FS_WRITE";
 /// `1` when the shard declared network access, `0` otherwise.
 pub const NETWORK: &str = "BROK_NETWORK";
 
+/// Optional bus requests this runtime answers, as `;`-separated topics (for
+/// example `index:pack`). Unset with a runtime that has none, such as an older
+/// one: sending such a request there gets no reply.
+pub const REQUESTS: &str = "BROK_REQUESTS";
+
 /// Prefix reserved for runtime variables; manifests cannot request it.
 pub const RESERVED_PREFIX: &str = "BROK_";

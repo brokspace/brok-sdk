@@ -14,12 +14,16 @@ src/
   error.rs      public error types
   event.rs      the event envelope
   frame.rs      wire frames (Hello, Welcome, Subscribe, Publish, Event, Error)
+  guard.rs      cooperative path checks and refusal counts (not a security boundary)
   inbox.rs      the inbound event queue, bounded by count and bytes
   manifest.rs   ShardManifest: parse, validate (all errors at once), capability report
   payload.rs    typed payloads for well-known topics, the Payload trait
   topic.rs      topics and topic patterns
   transport.rs  Unix domain sockets / Windows named pipes
 tests/          end-to-end client tests over the real transport
+docs/protocol.md   the wire protocol, versioned (keep in sync with frame.rs and brok-bus)
+conformance/       the contract of the conformance suite and the Python, TypeScript and Java shards
+examples/          the conformance suite (conformance/main.rs) and the Rust shard it tests
 shard.schema.json  JSON Schema for shard.json (keep in sync with manifest.rs)
 ```
 
@@ -30,6 +34,7 @@ cargo test
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 cargo doc --no-deps    # RUSTDOCFLAGS=-D warnings in CI
+cargo build --examples && cargo run --example conformance -- target/debug/examples/conformance_shard
 ```
 
 Pure Rust, no native toolchain needed. The other Brokspace repositories build against this checkout through the polyrepo bootstrap (`brok/scripts/bootstrap.sh` writes `../.cargo/config.toml` with a `[patch.crates-io]` entry), so run their tests too when you change public API.
