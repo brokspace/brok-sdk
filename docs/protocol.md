@@ -1,6 +1,6 @@
 # Brokspace shard protocol
 
-**Protocol version 1**, document revision 1.0.
+**Protocol version 1**, document revision 1.1.
 
 How a shard talks to the local event bus of [brok](https://github.com/brokspace/brok), in any language. The
 Rust crate `brok-sdk` implements it, and the [conformance suite](../conformance/README.md) checks other
@@ -31,6 +31,7 @@ implementations against it.
 | `BROK_WORKSPACE` | Absolute workspace root |
 | `BROK_FS_READ`, `BROK_FS_WRITE` | Declared paths, `;` separated |
 | `BROK_NETWORK` | `1` or `0` |
+| `BROK_REQUESTS` | Optional requests this runtime answers, `;` separated topics (`index:pack`). Absent: none |
 
 The rest of the environment is scrubbed to OS basics and what `permissions.env` lists. Standard output and
 error are captured line by line into the shard's log.
@@ -185,6 +186,15 @@ or `*`.
 | `system:request.cancelled` | `{"request":"<event id>"}` | The client asking an `agent:ask` you received has left: stop working on it, model calls included |
 
 The well-known topics and their payloads are typed in [`src/payload.rs`](../src/payload.rs).
+
+### Optional requests
+
+A request added after protocol 1 was first published is answered only by a newer runtime, which says so in
+`BROK_REQUESTS`. Check it before you wait for a reply.
+
+| Request | Reply | Payloads |
+|---|---|---|
+| `index:pack` | `index:pack.result` | `{"task","paths"?,"symbols"?,"max_tokens"?,"max_bytes"?}` and `{"pack"?,"error"?}`: a [Context Pack](https://github.com/brokspace/brok/blob/main/docs/memory.md#context-packs), the document of `brok pack --json` |
 
 ## Ending
 
