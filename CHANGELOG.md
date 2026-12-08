@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-08
+
 ### Added
 
 - Context Packs over the bus: `PackRequest` (`index:pack`) and `PackReply` (`index:pack.result`) with `ContextPack`, the document of `brok pack --json`. `env::REQUESTS` (`BROK_REQUESTS`) lists the optional requests a runtime answers, so a shard does not wait for one an older brok ignores. Publishing `index:pack` needs it in `publishes_to` (brokspace/brok-agent#115).
