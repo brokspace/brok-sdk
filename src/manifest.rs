@@ -64,7 +64,8 @@ pub struct ShardManifest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brok: Option<semver::VersionReq>,
     /// Executable path relative to the shard directory. On Windows `.exe` is
-    /// appended automatically when missing. Omitted by skill-only shards.
+    /// appended automatically when missing, unless a [`Runtime::Command`] runs
+    /// the file. Omitted by skill-only shards.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub entrypoint: Option<String>,
     /// Directories (relative to the shard) holding agent skills: each
@@ -75,7 +76,11 @@ pub struct ShardManifest {
     /// Extra command line arguments.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub args: Vec<String>,
-    /// Execution runtime.
+    /// Execution runtime: a native executable, or the command that runs the
+    /// entrypoint (`["python3"]`, `["node"]`, `["java", "-jar"]`).
+    ///
+    /// Readers built on `brok-sdk` 0.6 or older, and brok 0.25 or older, refuse
+    /// a manifest with a command: leave it as `"native"` to support them.
     #[serde(default)]
     pub runtime: Runtime,
     /// Requested capabilities.
@@ -96,13 +101,103 @@ pub struct ShardManifest {
     pub releases: BTreeMap<String, ReleaseAsset>,
 }
 
-/// How a shard is executed.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+/// How a shard is executed: `"native"` or a command, in `shard.json`.
+///
+/// A script cannot be started on its own on Windows, which does not read a
+/// `#!` line. A command names what runs it, on every system: the runtime
+/// starts the first entry, a bare program name that it looks up on `PATH`, with
+/// the other entries, the entrypoint and the manifest's `args` as its
+/// arguments, and no shell. See [`check_runtime`] for what an entry may hold.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum Runtime {
-    /// A native executable.
+    /// A native executable (`"native"`, the default).
     #[default]
     Native,
+    /// The command that runs the entrypoint: `["python3"]`, `["node"]`,
+    /// `["java", "-jar"]`.
+    Command(Vec<String>),
+}
+
+impl Runtime {
+    /// The command that runs the entrypoint, empty for a native executable.
+    pub fn command(&self) -> &[String] {
+        match self {
+            Self::Native => &[],
+            Self::Command(command) => command,
+        }
+    }
+}
+
+impl Serialize for Runtime {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Native => serializer.serialize_str("native"),
+            Self::Command(command) => command.serialize(serializer),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for Runtime {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Wire {
+            Name(String),
+            Command(Vec<String>),
+        }
+        match Wire::deserialize(deserializer)? {
+            Wire::Name(name) if name == "native" => Ok(Self::Native),
+            Wire::Name(name) => Err(serde::de::Error::custom(format!(
+                "unknown runtime `{name}`: use \"native\", or the command that runs the entrypoint as a list, \
+                 such as [\"python3\"]"
+            ))),
+            Wire::Command(command) => Ok(Self::Command(command)),
+        }
+    }
+}
+
+/// Most entries a runtime command may have.
+const MAX_RUNTIME_ENTRIES: usize = 8;
+/// Longest entry of a runtime command.
+const MAX_RUNTIME_ENTRY: usize = 64;
+
+/// Problems with the command of a [`Runtime::Command`].
+///
+/// The first entry is a bare program name, looked up on `PATH` and never a
+/// path; the others are its arguments, one per entry. Each entry is 1 to 64
+/// letters, digits or `.`, `_`, `+`, `-`, `=`, `,`: no path separator, space,
+/// quote or shell metacharacter, since there is no shell and what the user
+/// approves must be exactly what runs. At most 8 entries.
+pub fn check_runtime(command: &[String]) -> Vec<String> {
+    let mut errors = Vec::new();
+    let Some(program) = command.first() else {
+        return vec!["runtime must not be empty: write \"native\", or the command that runs the entrypoint".to_owned()];
+    };
+    if command.len() > MAX_RUNTIME_ENTRIES {
+        errors.push(format!("runtime has more than {MAX_RUNTIME_ENTRIES} entries"));
+    }
+    for (n, entry) in command.iter().enumerate() {
+        // Quoted as it is, unless it holds anything a terminal could act on.
+        let shown =
+            if entry.chars().all(|c| c.is_ascii_graphic()) { format!("`{entry}`") } else { format!("{entry:?}") };
+        if entry.is_empty() {
+            errors.push(format!("runtime[{n}] is empty"));
+        } else if entry.len() > MAX_RUNTIME_ENTRY {
+            errors.push(format!("runtime[{n}] is longer than {MAX_RUNTIME_ENTRY} characters"));
+        } else if entry.contains(['/', '\\']) {
+            errors.push(format!("runtime[{n}]: {shown} has a path separator; it is looked up on PATH, not a path"));
+        } else if !entry.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '+' | '-' | '=' | ',')) {
+            errors.push(format!(
+                "runtime[{n}]: {shown} has a space or a character a shell would read; there is no shell, so write \
+                 each argument as its own entry"
+            ));
+        }
+    }
+    if program.starts_with(['-', '.']) {
+        errors
+            .push(format!("runtime[0]: `{program}` must be the name of a program on PATH (`python3`, `node`, `java`)"));
+    }
+    errors
 }
 
 /// Capabilities requested by a shard. Everything defaults to *denied*.
@@ -188,7 +283,9 @@ impl ShardManifest {
     /// or `None` for skill-only shards.
     pub fn entrypoint_path(&self, shard_dir: &Path) -> Option<PathBuf> {
         let path = shard_dir.join(self.entrypoint.as_deref()?);
-        Some(if cfg!(windows) && path.extension().is_none() { path.with_extension("exe") } else { path })
+        // A file that a runtime runs is the file the manifest names.
+        let program = matches!(self.runtime, Runtime::Native);
+        Some(if cfg!(windows) && program && path.extension().is_none() { path.with_extension("exe") } else { path })
     }
 
     /// Whether the shard runs a process (as opposed to only shipping skills).
@@ -220,6 +317,12 @@ impl ShardManifest {
                         "topic permissions require an `entrypoint` (skill-only shards run no process)".to_owned(),
                     );
                 }
+            }
+        }
+        if let Runtime::Command(command) = &self.runtime {
+            errors.extend(check_runtime(command));
+            if self.entrypoint.is_none() {
+                errors.push("runtime needs an `entrypoint`: it is the command that runs it".to_owned());
             }
         }
         if self.purpose.as_deref().is_some_and(|text| text.trim().is_empty()) {
@@ -299,6 +402,9 @@ impl ShardManifest {
             format!("agent skills:    {}", list(&self.skills)),
             format!("runs a process:  {}", if self.has_process() { "yes" } else { "no (skills only)" }),
         ];
+        if let Runtime::Command(command) = &self.runtime {
+            report.push(format!("runs with:       {} <entrypoint> (no shell)", command.join(" ")));
+        }
         if self.subscribes_to.iter().any(|t| t.as_str() == "*") {
             report.push("warning: subscribes to every topic on the bus".to_owned());
         }
@@ -424,6 +530,9 @@ mod tests {
         let report = m.capability_report().join("\n");
         assert!(report.contains("read files:      src/"));
         assert!(report.contains("network access:  no"));
+        assert!(!report.contains("runs with"));
+        let script = ShardManifest::from_json(&SAMPLE.replace("\"native\"", r#"["java", "-jar"]"#)).unwrap();
+        assert!(script.capability_report().contains(&"runs with:       java -jar <entrypoint> (no shell)".to_owned()));
     }
 
     #[test]
@@ -447,5 +556,80 @@ mod tests {
         assert!(!is_valid_name("a"));
         assert!(!is_valid_name("-agent"));
         assert!(!is_valid_name("Agent"));
+    }
+
+    #[test]
+    fn a_runtime_is_native_or_the_command_that_runs_the_entrypoint() {
+        let with = |runtime: &str| SAMPLE.replace("\"native\"", runtime);
+        let native = ShardManifest::from_json(SAMPLE).unwrap();
+        assert_eq!(native.runtime, Runtime::Native);
+        assert!(native.runtime.command().is_empty());
+
+        let java = ShardManifest::from_json(&with(r#"["java", "-jar"]"#)).unwrap();
+        assert_eq!(java.runtime, Runtime::Command(vec!["java".to_owned(), "-jar".to_owned()]));
+        assert_eq!(java.runtime.command(), ["java", "-jar"]);
+        // Written back as it was read, and `native` as the text.
+        assert_eq!(ShardManifest::from_json(&java.to_json_pretty()).unwrap(), java);
+        assert!(native.to_json_pretty().contains("\"runtime\": \"native\""));
+        assert!(java.to_json_pretty().contains("\"-jar\""));
+
+        // Not text or a list of text.
+        for bad in ["\"python\"", "3", "null", "{}", "[1]", "[null]"] {
+            assert!(matches!(ShardManifest::from_json(&with(bad)), Err(ManifestError::Parse(_))), "{bad}");
+        }
+        let Err(ManifestError::Parse(error)) = ShardManifest::from_json(&with("\"python\"")) else { panic!() };
+        assert!(error.to_string().contains("unknown runtime `python`"), "{error}");
+    }
+
+    #[test]
+    fn a_runtime_command_is_a_plain_program_and_plain_arguments() {
+        let invalid = |runtime: &str| {
+            let Err(ManifestError::Invalid(errors)) = ShardManifest::from_json(&SAMPLE.replace("\"native\"", runtime))
+            else {
+                panic!("{runtime} should be invalid");
+            };
+            errors.join("; ")
+        };
+        for ok in
+            [r#"["python3"]"#, r#"["node", "--no-warnings"]"#, r#"["java", "-jar"]"#, r#"["python3.12", "-X", "utf8"]"#]
+        {
+            assert!(ShardManifest::from_json(&SAMPLE.replace("\"native\"", ok)).is_ok(), "{ok}");
+        }
+        assert!(invalid("[]").contains("must not be empty"));
+        assert!(invalid(r#"["node", ""]"#).contains("runtime[1] is empty"));
+        for path in [
+            r#""/usr/bin/python3""#,
+            r#""./python3""#,
+            r#""bin/node""#,
+            r#""C:\\Python\\python.exe""#,
+            r#""..\\python""#,
+        ] {
+            assert!(invalid(&format!("[{path}]")).contains("path separator"), "{path}");
+        }
+        for text in
+            ["sh -c x", "node;rm", "a&&b", "$HOME", "`id`", "\\\"node\\\"", "a|b", "n*", "a\\u001bb", "a:b", "nödé"]
+        {
+            let why = invalid(&format!("[\"{text}\"]"));
+            assert!(why.contains("a shell would read"), "{text:?}: {why}");
+            assert!(!why.chars().any(|c| c.is_control()), "control character repeated: {why:?}");
+        }
+        for program in ["-jar", ".", "..", ".hidden"] {
+            assert!(invalid(&format!("[\"{program}\"]")).contains("name of a program"), "{program}");
+        }
+        assert!(invalid(&format!("[\"{}\"]", "x".repeat(65))).contains("longer than 64"));
+        assert!(invalid(&format!("[{}]", ["\"node\""; 9].join(","))).contains("more than 8"));
+        let skills = r#"{ "name": "acme-skills", "version": "0.1.0", "skills": ["s"], "runtime": ["node"] }"#;
+        let Err(ManifestError::Invalid(errors)) = ShardManifest::from_json(skills) else { panic!() };
+        assert!(errors.iter().any(|e| e.contains("needs an `entrypoint`")), "{errors:?}");
+    }
+
+    #[test]
+    fn a_file_a_runtime_runs_gets_no_exe_on_windows() {
+        let program = ShardManifest::from_json(SAMPLE).unwrap();
+        let script = ShardManifest::from_json(&SAMPLE.replace("\"native\"", r#"["python3"]"#)).unwrap();
+        let dir = Path::new("shards");
+        let expected = if cfg!(windows) { "shards/bin/security-auditor.exe" } else { "shards/bin/security-auditor" };
+        assert_eq!(program.entrypoint_path(dir), Some(PathBuf::from(expected)));
+        assert_eq!(script.entrypoint_path(dir), Some(dir.join("bin/security-auditor")));
     }
 }

@@ -117,6 +117,6 @@ brok restart
 brok bus tail 'todo-sdk-python:*'
 ```
 
-> **Windows:** the SDK works there, but this shard cannot be installed: a script entrypoint does not run on
-> Windows, and brok needs a `.exe`
+> **Windows:** the SDK works there. To install a shard like this one there without a native `.exe`, add
+> `"runtime": ["python3"]` to `shard.json` (brok newer than 0.25; Linux and macOS need nothing)
 > ([details](https://github.com/brokspace/brok-sdk/blob/main/sdks/README.md#windows)).
