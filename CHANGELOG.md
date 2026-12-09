@@ -14,6 +14,10 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 - The crate package no longer includes `sdks/`.
 
+### Fixed
+
+- Publishing a message over 16 MiB closed the whole connection: the writer task failed on the frame and stopped, so every later call returned `ClientError::Closed`. The call now fails by itself with the new `ClientError::FrameTooLarge { size, max }` (the size of the whole frame as JSON, and the limit), nothing is sent, and the connection stays usable. This covers `publish`, `emit`, `reply`, `request` and `call`, and matches the Python, TypeScript and Java SDKs. A frame of exactly 16 MiB is still sent. Code that matches `ClientError` exhaustively needs the new variant.
+
 ## [0.6.0] - 2026-12-08
 
 ### Added

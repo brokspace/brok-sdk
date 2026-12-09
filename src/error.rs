@@ -61,6 +61,15 @@ pub enum ClientError {
     /// A payload could not be (de)serialized.
     #[error("payload error: {0}")]
     Payload(#[from] serde_json::Error),
+    /// A frame to send is larger than [`MAX_FRAME_BYTES`](crate::codec::MAX_FRAME_BYTES).
+    /// Nothing was sent and the connection is still usable.
+    #[error("a frame of {size} bytes is over the limit of {max}")]
+    FrameTooLarge {
+        /// Size of the frame as JSON, in bytes.
+        size: usize,
+        /// The limit, [`MAX_FRAME_BYTES`](crate::codec::MAX_FRAME_BYTES).
+        max: usize,
+    },
     /// The bus answered the handshake with something unexpected.
     #[error("handshake failed: {0}")]
     Handshake(String),

@@ -21,10 +21,8 @@ with a timeout, and shut down. No typed payloads yet: payloads are plain JSON.
 Each speaks **shard protocol 1** ([specification](../docs/protocol.md)), has no dependencies, and has its own
 version, starting at 0.1.0. They follow the Rust SDK on limits and errors: 16 MiB frames, a 5 second handshake,
 an inbox of 256 events or 32 MiB that holds the bus back when full, and a connection closed on a frame that cannot
-be read. Two differences, because of the languages:
-
-- the events end after `system:shutdown`, so a shard that does not look for it still stops;
-- a publish over 16 MiB is an error of that call, and the connection stays open.
+be read. A publish over 16 MiB is an error of that call, and the connection stays open. One difference, because
+of the languages: the events end after `system:shutdown`, so a shard that does not look for it still stops.
 
 They pass the [conformance suite](../conformance/README.md) and their own tests on Linux, macOS and Windows in CI:
 
