@@ -38,8 +38,8 @@ A small program built on your SDK, which:
 ## Reference shards
 
 Each uses only the standard library (the Rust one uses this crate) and passes on all three systems in CI.
-They are test programs, not published SDK packages
-([#37](https://github.com/brokspace/brok-sdk/issues/37)).
+They are test programs that show the protocol itself; to write a shard, use the [SDK packages](../sdks/README.md),
+which pass the same suite.
 
 | Language | Code | Run |
 |---|---|---|

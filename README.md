@@ -58,10 +58,11 @@ in any language:
 cargo run --example conformance -- <your program>
 ```
 
-This crate is the Rust SDK. For Python, TypeScript and Java there are reference shards in
-[`conformance/clients`](conformance/clients) and a
-[guide](https://github.com/brokspace/brok/blob/staging/docs/shards-other-languages.md); packaged SDKs are
-planned in [#37](https://github.com/brokspace/brok-sdk/issues/37).
+This crate is the Rust SDK. There are thin SDKs for [TypeScript](sdks/typescript/README.md),
+[Python](sdks/python/README.md) and [Java](sdks/java/README.md) in [`sdks/`](sdks/README.md), not published to their
+registries yet. To speak the protocol without them, see the reference shards in
+[`conformance/clients`](conformance/clients) and the
+[guide](https://github.com/brokspace/brok/blob/staging/docs/shards-other-languages.md).
 
 ## What is inside
 

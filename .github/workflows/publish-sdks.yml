@@ -1,0 +1,110 @@
+name: Publish SDKs
+
+# Publishes one of the packages of sdks/ to its registry. Only started by hand, from main:
+#   gh workflow run publish-sdks.yml --ref main -f sdk=python
+# It publishes nothing until the maintainer sets up the registry, the GitHub environment and the
+# repository variable of that package, as sdks/PUBLISHING.md says. The crate has its own workflow
+# (publish-crate.yml), and no tag or push starts this one.
+
+on:
+  workflow_dispatch:
+    inputs:
+      sdk:
+        description: The package to publish, at the version in its manifest on main
+        required: true
+        type: choice
+        options: [typescript, python, java]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-sdks-${{ inputs.sdk }}
+
+jobs:
+  not-set-up:
+    runs-on: ubuntu-latest
+    if: >-
+      github.ref != 'refs/heads/main' ||
+      (inputs.sdk == 'typescript' && vars.PUBLISH_NPM != 'true') ||
+      (inputs.sdk == 'python' && vars.PUBLISH_PYPI != 'true') ||
+      (inputs.sdk == 'java' && vars.PUBLISH_MAVEN != 'true')
+    steps:
+      - run: echo "::notice::Nothing published. Run from main, after setting this package up (sdks/PUBLISHING.md)."
+
+  # Trusted publishing. The version waits in npm's staging area until a maintainer approves it with 2FA.
+  npm:
+    if: github.ref == 'refs/heads/main' && inputs.sdk == 'typescript' && vars.PUBLISH_NPM == 'true'
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: sdks/typescript
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      # `npm stage publish` needs npm 11.15 or newer.
+      - run: npm install --global npm@^11.15.0
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - run: npm stage publish --access public
+
+  # Built without the permission to publish, then uploaded by the job that has it.
+  pypi-build:
+    if: github.ref == 'refs/heads/main' && inputs.sdk == 'python' && vars.PUBLISH_PYPI == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.10"
+      - run: python -m unittest discover -s sdks/python/tests
+        env:
+          PYTHONPATH: sdks/python/src
+      - run: python -m pip install build
+      - run: python -m build sdks/python --outdir dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: python-dist
+          path: dist/
+
+  pypi:
+    needs: pypi-build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: python-dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  # Uploads a signed bundle that a maintainer then publishes in the Central Portal.
+  maven:
+    if: github.ref == 'refs/heads/main' && inputs.sdk == 'java' && vars.PUBLISH_MAVEN == 'true'
+    runs-on: ubuntu-latest
+    environment: maven-central
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+          server-id: central
+          server-username: MAVEN_CENTRAL_USERNAME
+          server-password: MAVEN_CENTRAL_PASSWORD
+      - run: mvn -B -ntp -f sdks/java/pom.xml -Prelease -Dgpg.signer=bc deploy
+        env:
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
