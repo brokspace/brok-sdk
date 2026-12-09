@@ -8,10 +8,12 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `runtime` in `shard.json` may be the command that runs the entrypoint, as a list (`["python3"]`, `["node"]`, `["java", "-jar"]`), besides `"native"`: a Python, TypeScript or Java shard installs and runs on Windows without a native `.exe`. brok starts the first entry, a bare program name looked up on `PATH`, with the other entries, the entrypoint and `args`, and no shell. Entries are checked by `ShardManifest::validate` and `check_runtime` (1 to 64 letters, digits and `.`, `_`, `+`, `-`, `=`, `,`: no path separator, space or shell character; at most 8) and need an `entrypoint`. `Runtime::command` returns the list, `entrypoint_path` appends no `.exe` to a file a runtime runs, `capability_report` has a `runs with:` line, and `shard.schema.json` describes it. A manifest with `"native"` or without `runtime` is read and written as before; readers built on 0.6 or older, and brok 0.25 or older, refuse a list ([brokspace/brok#500](https://github.com/brokspace/brok/issues/500)).
 - Thin SDKs for shards in other languages, in [`sdks/`](sdks/README.md): `@brokspace/sdk` (TypeScript, Node 22.13+), `brok-sdk` (Python 3.10+, imported as `brok_sdk`) and `org.brokspace:brok-sdk` (Java 17+), each at 0.1.0, speaking shard protocol 1 over the Unix socket and the Windows named pipe, with no dependencies: connect from the environment, subscribe, publish, reply, request with a timeout and shut down. They pass the conformance suite on Linux, macOS and Windows in CI. **Not published to a registry yet**; the steps are in [sdks/PUBLISHING.md](sdks/PUBLISHING.md), and publishing is only started by hand ([#37](https://github.com/brokspace/brok-sdk/issues/37)).
 
 ### Changed
 
+- `Runtime` is no longer `Copy` and has a second variant, `Command(Vec<String>)`: code that matches it exhaustively, or copies it, needs a change.
 - The crate package no longer includes `sdks/`.
 
 ### Fixed
