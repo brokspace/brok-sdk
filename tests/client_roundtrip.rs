@@ -125,6 +125,56 @@ async fn bad_token_is_rejected() {
     bus.await.unwrap();
 }
 
+/// The event of a frame that is `bytes` long as JSON, on `topic`.
+fn event_of_frame_size(topic: &str, bytes: usize) -> Event {
+    let topic = Topic::new(topic).unwrap();
+    let mut event = Event::new(topic, serde_json::Value::String(String::new()));
+    let empty = serde_json::to_vec(&ClientFrame::Publish { event: event.clone() }).unwrap().len();
+    event.payload = serde_json::Value::String("x".repeat(bytes - empty));
+    assert_eq!(serde_json::to_vec(&ClientFrame::Publish { event: event.clone() }).unwrap().len(), bytes);
+    event
+}
+
+#[tokio::test]
+async fn a_publish_over_the_frame_limit_fails_that_call_and_keeps_the_connection() {
+    let dir = tempfile::tempdir().unwrap();
+    let endpoint = unique_endpoint(dir.path());
+    let bus = tokio::spawn(fake_bus(Listener::bind(&endpoint).unwrap()));
+    let (client, inbox) = BrokClient::connect(&endpoint, ConnectOptions::new("test", "0.0.0", "s3cret")).await.unwrap();
+    let max = brok_sdk::codec::MAX_FRAME_BYTES;
+
+    // One byte over: this call fails, with the size, and nothing is sent.
+    let err = client.publish(event_of_frame_size("agent:ask", max + 1)).await.unwrap_err();
+    assert!(
+        matches!(err, ClientError::FrameTooLarge { size, max: limit } if size == max + 1 && limit == max),
+        "{err:?}"
+    );
+    assert_eq!(err.to_string(), format!("a frame of {} bytes is over the limit of {max}", max + 1));
+    let err = client.request(event_of_frame_size("agent:ask", max + 1)).await.unwrap_err();
+    assert!(matches!(err, ClientError::FrameTooLarge { .. }), "{err:?}");
+    let err = client.emit(&FileChanged { changed: vec!["x".repeat(max)], ..Default::default() }).await.unwrap_err();
+    assert!(matches!(err, ClientError::FrameTooLarge { .. }), "{err:?}");
+
+    // The connection still works, for a small frame and for one of exactly the limit.
+    let ask = AskRequest {
+        prompt: "still here".into(),
+        provider: None,
+        context_chunks: None,
+        skill: None,
+        history: vec![],
+        workflow: None,
+    };
+    let mut replies = client.request(Event::from_payload(&ask).unwrap()).await.unwrap();
+    let chunk = replies.next_timeout(Duration::from_secs(5)).await.unwrap();
+    assert_eq!(chunk.decode::<AskChunk>().unwrap().text, "still here");
+    let mut replies = client.request(event_of_frame_size("forbidden:thing", max)).await.unwrap();
+    let err = replies.next_timeout(Duration::from_secs(20)).await.unwrap_err();
+    assert!(matches!(err, ClientError::Rejected { code: ErrorCode::Forbidden, .. }), "{err:?}");
+
+    drop((client, inbox, replies));
+    tokio::time::timeout(Duration::from_secs(5), bus).await.unwrap().unwrap();
+}
+
 /// A fake bus that, once subscribed, sends `count` events of `bytes` bytes.
 async fn flooding_bus(mut listener: Listener, count: usize, bytes: usize) {
     let stream = listener.accept().await.unwrap();

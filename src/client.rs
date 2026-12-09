@@ -17,7 +17,7 @@ use tokio::sync::mpsc;
 use tokio_util::codec::Framed;
 use uuid::Uuid;
 
-use crate::codec::{ClientCodec, Metered};
+use crate::codec::{ClientCodec, MAX_FRAME_BYTES, Metered};
 use crate::env;
 use crate::error::ClientError;
 use crate::event::Event;
@@ -247,6 +247,10 @@ impl BrokClient {
     }
 
     /// Publishes a raw event.
+    ///
+    /// An event whose frame is over [`MAX_FRAME_BYTES`](crate::codec::MAX_FRAME_BYTES)
+    /// (16 MiB) fails with [`ClientError::FrameTooLarge`]. Nothing is sent and
+    /// the connection stays open.
     pub async fn publish(&self, event: Event) -> Result<(), ClientError> {
         self.send(ClientFrame::Publish { event }).await
     }
@@ -289,8 +293,31 @@ impl BrokClient {
     }
 
     async fn send(&self, frame: ClientFrame) -> Result<(), ClientError> {
+        // The writer task drops the connection on a frame the codec refuses, so
+        // refuse it here, for this call only.
+        let size = encoded_len(&frame)?;
+        if size > MAX_FRAME_BYTES {
+            return Err(ClientError::FrameTooLarge { size, max: MAX_FRAME_BYTES });
+        }
         self.inner.outgoing.send(frame).await.map_err(|_| ClientError::Closed)
     }
+}
+
+/// The size of `frame` as JSON, without building the document.
+fn encoded_len(frame: &ClientFrame) -> Result<usize, ClientError> {
+    struct Count(usize);
+    impl std::io::Write for Count {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0 += buf.len();
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut count = Count(0);
+    serde_json::to_writer(&mut count, frame)?;
+    Ok(count.0)
 }
 
 fn reply_slot(pending: &PendingMap, correlation_id: Option<Uuid>) -> Option<ReplySender> {
