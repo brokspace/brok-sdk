@@ -6,6 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Thin SDKs for shards in other languages, in [`sdks/`](sdks/README.md): `@brokspace/sdk` (TypeScript, Node 22.13+), `brok-sdk` (Python 3.10+, imported as `brok_sdk`) and `org.brokspace:brok-sdk` (Java 17+), each at 0.1.0, speaking shard protocol 1 over the Unix socket and the Windows named pipe, with no dependencies: connect from the environment, subscribe, publish, reply, request with a timeout and shut down. They pass the conformance suite on Linux, macOS and Windows in CI. **Not published to a registry yet**; the steps are in [sdks/PUBLISHING.md](sdks/PUBLISHING.md), and publishing is only started by hand ([#37](https://github.com/brokspace/brok-sdk/issues/37)).
+
+### Changed
+
+- The crate package no longer includes `sdks/`.
+
 ## [0.6.0] - 2026-12-08
 
 ### Added

@@ -11,6 +11,8 @@ documentation = "https://docs.rs/brok-sdk"
 readme = "README.md"
 keywords = ["brokspace", "ipc", "agents", "plugins", "event-bus"]
 categories = ["development-tools", "asynchronous", "network-programming"]
+# The packages of other languages are published on their own (sdks/PUBLISHING.md).
+exclude = ["/sdks"]
 
 [dependencies]
 bytes = "1.10"

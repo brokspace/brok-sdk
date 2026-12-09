@@ -68,6 +68,37 @@ jobs:
           echo "== python" && "$suite" python conformance/clients/python/conformance_shard.py
           echo "== typescript" && "$suite" node conformance/clients/typescript/conformance-shard.mts
           echo "== java" && "$suite" java -cp target/conformance-java ConformanceShard
+      # The SDK packages (sdks/): unit tests and the conformance suite, with the newest
+      # runtimes and then with the oldest each package supports.
+      - name: SDKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdks/test.sh java
+          sdks/test.sh python
+          sdks/test.sh typescript
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.10"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22.13"
+      - name: SDKs on the oldest runtimes
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdks/test.sh python
+          sdks/test.sh typescript
+      # What publishing builds, without publishing or signing anything.
+      - name: SDK packages
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --quiet build
+          python -m build sdks/python --outdir target/python-dist
+          (cd sdks/typescript && npm pack --dry-run)
+          mvn -B -ntp -q -f sdks/java/pom.xml -Prelease -Dgpg.skip -DskipTests verify
       - name: Docs
         if: matrix.os == 'ubuntu-latest'
         env:
