@@ -248,7 +248,7 @@ impl BrokClient {
 
     /// Publishes a raw event.
     ///
-    /// An event whose frame is over [`MAX_FRAME_BYTES`](crate::codec::MAX_FRAME_BYTES)
+    /// An event whose frame is over [`MAX_FRAME_BYTES`]
     /// (16 MiB) fails with [`ClientError::FrameTooLarge`]. Nothing is sent and
     /// the connection stays open.
     pub async fn publish(&self, event: Event) -> Result<(), ClientError> {
