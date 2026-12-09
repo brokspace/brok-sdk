@@ -56,6 +56,9 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+          # Maven Central rate limits the runners: download the plugins of sdks/java once.
+          cache: maven
+          cache-dependency-path: sdks/java/pom.xml
       # The Rust SDK and the reference shards pass the same suite on every system.
       - name: Conformance
         shell: bash
