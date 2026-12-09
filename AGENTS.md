@@ -23,6 +23,7 @@ src/
 tests/          end-to-end client tests over the real transport
 docs/protocol.md   the wire protocol, versioned (keep in sync with frame.rs and brok-bus)
 conformance/       the contract of the conformance suite and the Python, TypeScript and Java shards
+sdks/              the TypeScript, Python and Java packages (own versions; not part of the crate)
 examples/          the conformance suite (conformance/main.rs) and the Rust shard it tests
 shard.schema.json  JSON Schema for shard.json (keep in sync with manifest.rs)
 ```
@@ -35,6 +36,7 @@ cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 cargo doc --no-deps    # RUSTDOCFLAGS=-D warnings in CI
 cargo build --examples && cargo run --example conformance -- target/debug/examples/conformance_shard
+sdks/test.sh python    # or typescript, java: when sdks/ or the protocol changes
 ```
 
 Pure Rust, no native toolchain needed. The other Brokspace repositories build against this checkout through the polyrepo bootstrap (`brok/scripts/bootstrap.sh` writes `../.cargo/config.toml` with a `[patch.crates-io]` entry), so run their tests too when you change public API.
@@ -47,6 +49,7 @@ Pure Rust, no native toolchain needed. The other Brokspace repositories build ag
   - anything that changes the wire format or rejects previously valid manifests bumps `PROTOCOL_VERSION` and the crate's major version, and needs an ADR in [brok/docs/adr](https://github.com/brokspace/brok/tree/main/docs/adr) first.
 - Manifest changes update three places together: `manifest.rs` (types and `validate`), `shard.schema.json`, and the shard guide in [brok/docs/shards.md](https://github.com/brokspace/brok/blob/main/docs/shards.md).
 - Secrets never reach `Debug` output (see `Hello` and `ConnectOptions`).
+- The crate is released from the commits of the whole repository: a change that only touches `sdks/` is `chore(sdks)` or `docs(sdks)`, never `feat` or `fix` ([sdks/PUBLISHING.md](sdks/PUBLISHING.md)).
 - Tests run over the real platform transport (Unix sockets or named pipes); keep them cross-platform.
 - Commit messages and PR titles follow Conventional Commits: `feat(client): ...`, `fix(manifest): ...`.
 - No em-dashes in prose.

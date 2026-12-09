@@ -1,6 +1,6 @@
 # Brokspace shard protocol
 
-**Protocol version 1**, document revision 1.1.
+**Protocol version 1**, document revision 1.2.
 
 How a shard talks to the local event bus of [brok](https://github.com/brokspace/brok), in any language. The
 Rust crate `brok-sdk` implements it, and the [conformance suite](../conformance/README.md) checks other
@@ -63,9 +63,10 @@ The path may be anywhere (not necessarily under the workspace): use it as it is.
 |---|---|---|
 | Python | `socket.socket(socket.AF_UNIX)` | `open(endpoint, "r+b", buffering=0)`; one thread |
 | Node | `net.createConnection(endpoint)` | the same call (overlapped, so full duplex) |
-| Java 17 | `SocketChannel.open(UnixDomainSocketAddress.of(endpoint))` | `new RandomAccessFile(endpoint, "rw").getChannel()`; one thread |
+| Java 17 | `SocketChannel.open(UnixDomainSocketAddress.of(endpoint))` | `new RandomAccessFile(endpoint, "rw").getChannel()` with one thread, or `AsynchronousFileChannel.open(Path.of(endpoint), READ, WRITE)` (overlapped) |
 
-Working code for each is in [`conformance/clients`](../conformance/clients).
+Working code for each is in [`conformance/clients`](../conformance/clients), and the [SDKs](../sdks/README.md) do this
+for you.
 
 The transport works on Windows in any of these languages. Installing is a separate matter: brok installs one
 file as the `entrypoint` and appends `.exe` on Windows, so a script cannot be the entrypoint there. Ship a

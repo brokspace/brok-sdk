@@ -1,0 +1,50 @@
+{
+  "name": "@brokspace/sdk",
+  "version": "0.1.0",
+  "description": "Thin SDK to write Brokspace shards in TypeScript and JavaScript (shard protocol 1)",
+  "license": "MIT OR Apache-2.0",
+  "author": "Brokspace",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/brokspace/brok-sdk.git",
+    "directory": "sdks/typescript"
+  },
+  "homepage": "https://github.com/brokspace/brok-sdk/tree/main/sdks/typescript",
+  "bugs": "https://github.com/brokspace/brok-sdk/issues",
+  "keywords": [
+    "brokspace",
+    "brok",
+    "shard",
+    "ipc",
+    "event-bus"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "src",
+    "LICENSE-APACHE",
+    "LICENSE-MIT"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "node --test test/client.test.mjs",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "~22.13.0",
+    "typescript": "~5.9.3"
+  }
+}

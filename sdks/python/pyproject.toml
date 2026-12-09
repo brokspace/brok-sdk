@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "brok-sdk"
+dynamic = ["version"]
+description = "Thin SDK to write Brokspace shards in Python (shard protocol 1)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT OR Apache-2.0"
+license-files = ["LICENSE-MIT", "LICENSE-APACHE"]
+authors = [{ name = "Brokspace" }]
+keywords = ["brokspace", "brok", "shard", "ipc", "event-bus"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Framework :: AsyncIO",
+    "Intended Audience :: Developers",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Typing :: Typed",
+]
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/brokspace/brok-sdk"
+Documentation = "https://github.com/brokspace/brok-sdk/tree/main/sdks/python"
+Changelog = "https://github.com/brokspace/brok-sdk/blob/main/CHANGELOG.md"
+Issues = "https://github.com/brokspace/brok-sdk/issues"
+
+[tool.setuptools.dynamic]
+version = { attr = "brok_sdk.__version__" }
+
+[tool.setuptools.package-data]
+brok_sdk = ["py.typed"]
