@@ -51,7 +51,7 @@
     },
     "entrypoint": {
       "type": "string",
-      "description": "Executable path relative to the shard directory (.exe is appended on Windows). Omit for skill-only shards."
+      "description": "Path of the executable, or of the file a runtime runs, relative to the shard directory (.exe is appended on Windows to a program without extension, not to a file a runtime runs). Omit for skill-only shards."
     },
     "skills": {
       "type": "array",
@@ -67,10 +67,28 @@
       }
     },
     "runtime": {
-      "enum": [
-        "native"
-      ],
-      "default": "native"
+      "description": "\"native\" (the entrypoint is a program) or the command that runs the entrypoint, as a list: [\"python3\"], [\"node\"], [\"java\", \"-jar\"]. brok starts the first entry, a program name looked up on PATH, with the other entries, the entrypoint and args, and no shell. On Windows \"python3\" starts python. Readers built on brok-sdk 0.6 or older, and brok 0.25 or older, refuse a list.",
+      "default": "native",
+      "oneOf": [
+        {
+          "const": "native"
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "prefixItems": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_+][A-Za-z0-9._+=,-]{0,63}$"
+            }
+          ],
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._+=,-]{1,64}$"
+          }
+        }
+      ]
     },
     "permissions": {
       "type": "object",

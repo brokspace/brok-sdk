@@ -68,9 +68,12 @@ The path may be anywhere (not necessarily under the workspace): use it as it is.
 Working code for each is in [`conformance/clients`](../conformance/clients), and the [SDKs](../sdks/README.md) do this
 for you.
 
-The transport works on Windows in any of these languages. Installing is a separate matter: brok installs one
-file as the `entrypoint` and appends `.exe` on Windows, so a script cannot be the entrypoint there. Ship a
-native executable (built with your language's packaging tool) for Windows.
+The transport works on Windows in any of these languages. Installing is a separate matter: Windows does not read a
+`#!` line, and brok appends `.exe` to an `entrypoint` without extension. To install a script there without building a
+native executable, name the command that runs it in `runtime` in `shard.json` (`["python3"]`, `["node"]`,
+`["java", "-jar"]`); brok then starts that command with the entrypoint as its argument, on every system, and appends no
+`.exe`. That needs a brok newer than 0.25. See the
+[shard guide](https://github.com/brokspace/brok/blob/main/docs/shards.md#scripts-and-runtimes).
 
 ## Framing
 
@@ -80,6 +83,8 @@ UTF-8 JSON.
 - A frame may arrive in pieces, and one read may hold several frames.
 - A frame is at most 16 MiB (16,777,216 bytes of JSON). A reader must refuse a larger length before
   allocating it, and close the connection.
+- A writer must not send a larger frame. A client whose publish would be larger fails that call with an error and
+  sends nothing: the connection stays open and the next call works.
 
 Each frame is a JSON object whose `type` names it. Clients send `hello`, `subscribe` and `publish`; the bus
 sends `welcome`, `event` and `error`.
