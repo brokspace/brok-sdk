@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The TypeScript SDK `@brokspace/sdk` 0.1.0 is published on npm (verified: the package matches `sdks/typescript`). The docs ([README](README.md), [sdks/README.md](sdks/README.md), the TypeScript guide and [sdks/PUBLISHING.md](sdks/PUBLISHING.md)) now give the state per language: Python is not yet on PyPI and Java not yet on Maven Central, so those install from the repository ([#37](https://github.com/brokspace/brok-sdk/issues/37)).
+
 ## [0.7.0] - 2026-12-10
 
 ### Added

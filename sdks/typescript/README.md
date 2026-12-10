@@ -4,8 +4,7 @@ Write [Brokspace](https://github.com/brokspace/brok) shards in TypeScript or Jav
 local event bus, with no dependencies. Node 22.13 or newer, ES modules; Linux, macOS and Windows. Speaks **shard
 protocol 1** ([specification](https://github.com/brokspace/brok-sdk/blob/main/docs/protocol.md)).
 
-> **Not published yet.** Do not install a package of this name from a registry until this notice is gone. Build it
-> from the repository: `cd sdks/typescript && npm ci && npm pack`, then `npm install <the .tgz>` in your shard.
+Published on [npm](https://www.npmjs.com/package/@brokspace/sdk) since version 0.1.0 (2026-12-10).
 
 ```sh
 npm install @brokspace/sdk
