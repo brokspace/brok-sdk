@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-10
+
 ### Added
 
 - `runtime` in `shard.json` may be the command that runs the entrypoint, as a list (`["python3"]`, `["node"]`, `["java", "-jar"]`), besides `"native"`: a Python, TypeScript or Java shard installs and runs on Windows without a native `.exe`. brok starts the first entry, a bare program name looked up on `PATH`, with the other entries, the entrypoint and `args`, and no shell. Entries are checked by `ShardManifest::validate` and `check_runtime` (1 to 64 letters, digits and `.`, `_`, `+`, `-`, `=`, `,`: no path separator, space or shell character; at most 8) and need an `entrypoint`. `Runtime::command` returns the list, `entrypoint_path` appends no `.exe` to a file a runtime runs, `capability_report` has a `runs with:` line, and `shard.schema.json` describes it. A manifest with `"native"` or without `runtime` is read and written as before; readers built on 0.6 or older, and brok 0.25 or older, refuse a list ([brokspace/brok#500](https://github.com/brokspace/brok/issues/500)).
