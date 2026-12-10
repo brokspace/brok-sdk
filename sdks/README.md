@@ -9,9 +9,15 @@ languages than Rust (for Rust, use the [`brok-sdk` crate](../README.md)).
 | Python | `brok-sdk`, imported as `brok_sdk` (PyPI) | Python 3.10 | [python](python/README.md) |
 | Java | `org.brokspace:brok-sdk` (Maven Central) | Java 17 | [java](java/README.md) |
 
-> **Not published yet.** None of these names is on its registry. Do not install them from a registry until this
-> notice is gone; each guide says how to install from this repository. Publishing is described in
-> [PUBLISHING.md](PUBLISHING.md).
+**Status of the registries (2026-12-10):**
+
+| Language | State |
+|---|---|
+| TypeScript | **Published**: `npm install @brokspace/sdk` ([npm](https://www.npmjs.com/package/@brokspace/sdk), version 0.1.0) |
+| Python | Not yet on PyPI. Install from this repository: see the [guide](python/README.md) |
+| Java | Not yet on Maven Central. Install from this repository: see the [guide](java/README.md) |
+
+Python and Java follow once their registries are set up. Publishing is described in [PUBLISHING.md](PUBLISHING.md).
 
 ## What they do
 

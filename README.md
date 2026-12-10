@@ -59,8 +59,9 @@ cargo run --example conformance -- <your program>
 ```
 
 This crate is the Rust SDK. There are thin SDKs for [TypeScript](sdks/typescript/README.md),
-[Python](sdks/python/README.md) and [Java](sdks/java/README.md) in [`sdks/`](sdks/README.md), not published to their
-registries yet. To speak the protocol without them, see the reference shards in
+[Python](sdks/python/README.md) and [Java](sdks/java/README.md) in [`sdks/`](sdks/README.md). The TypeScript SDK is
+on npm (`npm install @brokspace/sdk`); Python and Java are not yet on PyPI and Maven Central, so install them from
+the repository. To speak the protocol without them, see the reference shards in
 [`conformance/clients`](conformance/clients) and the
 [guide](https://github.com/brokspace/brok/blob/staging/docs/shards-other-languages.md).
 

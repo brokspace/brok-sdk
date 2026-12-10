@@ -4,9 +4,17 @@ For the maintainer. Nothing publishes these packages by itself: [`publish-sdks.y
 is only started by hand, and does nothing until the steps below are done for a package. The crate is released as
 before, and none of its workflows touches `sdks/`.
 
+## Status
+
+| Registry | State (2026-12-10) |
+|---|---|
+| npm | **Done for 0.1.0**: `@brokspace/sdk` is published (the tarball matches `sdks/typescript`; no provenance, because the first version was published from a machine). Later versions go through the workflow |
+| PyPI | Pending: `brok-sdk` is not on PyPI yet |
+| Maven Central | Pending: `org.brokspace:brok-sdk` is not on Maven Central yet |
+
 ## Names
 
-Read-only lookups on 2026-12-08:
+Read-only lookups on 2026-12-08 (npm: published since 2026-12-10, see Status):
 
 | Registry | Name | Found | A lookup cannot tell | If it is refused |
 |---|---|---|---|---|
@@ -26,9 +34,12 @@ Nothing reserves a name until the first publish.
 ## Before the first publish of a package
 
 Each README ships with its package. In a pull request, remove the "Not published yet" notice from the package's
-README and update the one in [README.md](README.md).
+README and update the status table in [README.md](README.md) and the one above. (Done for TypeScript.)
 
 ## npm
+
+Steps 1 to 3 and 5 are done (`PUBLISH_NPM` is set); `@brokspace/sdk` 0.1.0 is on npm. Keep step 4 (trusted publisher) and
+step 6 for the next version.
 
 1. Create an account on npmjs.com and turn on two-factor authentication.
 2. Create the organization `brokspace` (profile picture, "Add Organization", the free plan for public packages).
