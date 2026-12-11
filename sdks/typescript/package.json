@@ -2,7 +2,7 @@
   "name": "@brokspace/sdk",
   "version": "0.1.0",
   "description": "Thin SDK to write Brokspace shards in TypeScript and JavaScript (shard protocol 1)",
-  "license": "MIT OR Apache-2.0",
+  "license": "MIT",
   "author": "Brokspace",
   "repository": {
     "type": "git",
@@ -29,8 +29,7 @@
   "files": [
     "dist",
     "src",
-    "LICENSE-APACHE",
-    "LICENSE-MIT"
+    "LICENSE"
   ],
   "engines": {
     "node": ">=22.13"
