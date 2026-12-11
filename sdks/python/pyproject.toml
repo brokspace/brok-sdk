@@ -8,8 +8,8 @@ dynamic = ["version"]
 description = "Thin SDK to write Brokspace shards in Python (shard protocol 1)"
 readme = "README.md"
 requires-python = ">=3.10"
-license = "MIT OR Apache-2.0"
-license-files = ["LICENSE-MIT", "LICENSE-APACHE"]
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Brokspace" }]
 keywords = ["brokspace", "brok", "shard", "ipc", "event-bus"]
 classifiers = [

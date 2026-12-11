@@ -14,11 +14,7 @@
     <licenses>
         <license>
             <name>MIT</name>
-            <url>https://github.com/brokspace/brok-sdk/blob/main/LICENSE-MIT</url>
-        </license>
-        <license>
-            <name>Apache-2.0</name>
-            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+            <url>https://github.com/brokspace/brok-sdk/blob/main/LICENSE</url>
         </license>
     </licenses>
     <developers>
@@ -57,8 +53,7 @@
                 <directory>${project.basedir}/../..</directory>
                 <targetPath>META-INF</targetPath>
                 <includes>
-                    <include>LICENSE-MIT</include>
-                    <include>LICENSE-APACHE</include>
+                    <include>LICENSE</include>
                 </includes>
             </resource>
         </resources>
