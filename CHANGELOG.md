@@ -12,6 +12,7 @@ adheres to [Semantic Versioning](https://semver.org/).
 - The pull request template asks for `Closes #<issue-number>` and for an approved issue (`ready-for-agent`, `ready-for-human`, `help wanted` or `good first issue`) within [SCOPE.md](https://github.com/brokspace/brok/blob/main/SCOPE.md); see [Pull requests start with an issue](https://github.com/brokspace/.github/blob/main/CONTRIBUTING.md#pull-requests-start-with-an-issue).
 - The TypeScript SDK `@brokspace/sdk` 0.1.0 is published on npm (verified: the package matches `sdks/typescript`). The docs ([README](README.md), [sdks/README.md](sdks/README.md), the TypeScript guide and [sdks/PUBLISHING.md](sdks/PUBLISHING.md)) now give the state per language: Python is not yet on PyPI and Java not yet on Maven Central, so those install from the repository ([#37](https://github.com/brokspace/brok-sdk/issues/37)).
 - CI: the `Issue first` check (`issue / check`, not required) and its report. A pull request from a fork without a linked, approved issue fails the check, gets the `needs-issue` label and one comment; bots, release automation and maintainers are not checked ([brokspace/.github#41](https://github.com/brokspace/.github/issues/41)).
+- Code owners: `.github/CODEOWNERS` now lists the `@brokspace/maintainers` team next to `@paulowdev`, with explicit rules for the sensitive paths. Advisory only: no ruleset requires code owner review ([brokspace/brok-sdk#65](https://github.com/brokspace/brok-sdk/issues/65)).
 ## [0.7.0] - 2026-12-10
 
 ### Added
