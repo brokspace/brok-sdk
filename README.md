@@ -146,4 +146,4 @@ bump it together with the crate's major version.
 
 ## License
 
-MIT or Apache-2.0, at your option.
+Licensed under the [MIT license](LICENSE). Releases up to v0.7.0 remain available under `MIT OR Apache-2.0`.

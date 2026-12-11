@@ -8,6 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- License: now MIT only (a single `LICENSE` file, `license = "MIT"` in the manifests); releases up to v0.7.0 remain available under MIT OR Apache-2.0 ([#61](https://github.com/brokspace/brok-sdk/issues/61)).
 - The pull request template asks for `Closes #<issue-number>` and for an approved issue (`ready-for-agent`, `ready-for-human`, `help wanted` or `good first issue`) within [SCOPE.md](https://github.com/brokspace/brok/blob/main/SCOPE.md); see [Pull requests start with an issue](https://github.com/brokspace/.github/blob/main/CONTRIBUTING.md#pull-requests-start-with-an-issue).
 - The TypeScript SDK `@brokspace/sdk` 0.1.0 is published on npm (verified: the package matches `sdks/typescript`). The docs ([README](README.md), [sdks/README.md](sdks/README.md), the TypeScript guide and [sdks/PUBLISHING.md](sdks/PUBLISHING.md)) now give the state per language: Python is not yet on PyPI and Java not yet on Maven Central, so those install from the repository ([#37](https://github.com/brokspace/brok-sdk/issues/37)).
 
