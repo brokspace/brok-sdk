@@ -6,6 +6,12 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-17
+
+### Added
+
+- `contexts` in `shard.json`: directories (relative to the shard) whose direct subfolders each hold a `POCKET.md` Pocket Context ([ADR 0045](https://github.com/brokspace/brok/blob/main/docs/adr/0045-pocket-context-format-and-scope.md)). Optional and additive: a shard now needs an `entrypoint`, `skills`, `contexts`, or a combination; each entry is checked like `skills` (relative, no `..`), at most 10 entries; topic permissions still need an `entrypoint`. `ShardManifest::contexts`, `capability_report` lines `pocket contexts:` and `runs a process:  no (contexts only)`, and `shard.schema.json` describe it. Manifests without `contexts` are read and written exactly as before (a compatibility test over the organization's shard manifests checks it); readers built on 0.7 or older refuse a manifest with `contexts` ([#68](https://github.com/brokspace/brok-sdk/issues/68)).
+
 ### Changed
 
 - License: now MIT only (a single `LICENSE` file, `license = "MIT"` in the manifests); releases up to v0.7.0 remain available under MIT OR Apache-2.0 ([#61](https://github.com/brokspace/brok-sdk/issues/61)).
@@ -13,6 +19,7 @@ adheres to [Semantic Versioning](https://semver.org/).
 - The TypeScript SDK `@brokspace/sdk` 0.1.0 is published on npm (verified: the package matches `sdks/typescript`). The docs ([README](README.md), [sdks/README.md](sdks/README.md), the TypeScript guide and [sdks/PUBLISHING.md](sdks/PUBLISHING.md)) now give the state per language: Python is not yet on PyPI and Java not yet on Maven Central, so those install from the repository ([#37](https://github.com/brokspace/brok-sdk/issues/37)).
 - CI: the `Issue first` check (`issue / check`, not required) and its report. A pull request from a fork without a linked, approved issue fails the check, gets the `needs-issue` label and one comment; bots, release automation and maintainers are not checked ([brokspace/.github#41](https://github.com/brokspace/.github/issues/41)).
 - Code owners: `.github/CODEOWNERS` now lists the `@brokspace/maintainers` team next to `@paulowdev`, with explicit rules for the sensitive paths. Advisory only: no ruleset requires code owner review ([brokspace/brok-sdk#65](https://github.com/brokspace/brok-sdk/issues/65)).
+
 ## [0.7.0] - 2026-12-10
 
 ### Added

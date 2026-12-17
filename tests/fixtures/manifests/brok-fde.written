@@ -1,0 +1,25 @@
+{
+  "$schema": "https://raw.githubusercontent.com/brokspace/brok-sdk/main/shard.schema.json",
+  "name": "brok-fde",
+  "version": "0.1.2",
+  "description": "Skills for Forward Deployed Engineers: discovery, contract drift and security review drafts, with cited evidence",
+  "authors": [
+    "Brokspace contributors"
+  ],
+  "license": "MIT",
+  "repository": "https://github.com/brokspace/brok-fde",
+  "brok": ">=0.17.0, <1.0.0",
+  "skills": [
+    "skills"
+  ],
+  "runtime": "native",
+  "permissions": {
+    "filesystem": {
+      "read": [],
+      "write": []
+    },
+    "network": false
+  },
+  "subscribes_to": [],
+  "publishes_to": []
+}

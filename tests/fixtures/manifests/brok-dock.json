@@ -1,0 +1,11 @@
+{
+  "$schema": "https://raw.githubusercontent.com/brokspace/brok-sdk/main/shard.schema.json",
+  "name": "brok-dock",
+  "version": "0.1.2",
+  "description": "Skills that map and start the local infrastructure (databases, brokers, cloud emulation, API stubs) of a workspace's repositories with dock-local",
+  "authors": ["Brokspace contributors"],
+  "license": "MIT",
+  "repository": "https://github.com/brokspace/brok-dock",
+  "brok": ">=0.17.0, <1.0.0",
+  "skills": ["skills"]
+}
