@@ -73,6 +73,14 @@ pub struct ShardManifest {
     /// skills, only a process, or both.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub skills: Vec<String>,
+    /// Directories (relative to the shard) holding Pocket Contexts: each
+    /// direct subfolder with a `POCKET.md` is one Pocket Context. A shard may
+    /// ship only contexts, or contexts next to skills or a process.
+    ///
+    /// Readers built on `brok-sdk` 0.7 or older refuse a manifest with
+    /// `contexts`: leave it out to support them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub contexts: Vec<String>,
     /// Extra command line arguments.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub args: Vec<String>,
@@ -158,6 +166,8 @@ impl<'de> Deserialize<'de> for Runtime {
 
 /// Most entries a runtime command may have.
 const MAX_RUNTIME_ENTRIES: usize = 8;
+/// The most entries `contexts` may have.
+const MAX_CONTEXT_DIRS: usize = 10;
 /// Longest entry of a runtime command.
 const MAX_RUNTIME_ENTRY: usize = 64;
 
@@ -288,7 +298,8 @@ impl ShardManifest {
         Some(if cfg!(windows) && program && path.extension().is_none() { path.with_extension("exe") } else { path })
     }
 
-    /// Whether the shard runs a process (as opposed to only shipping skills).
+    /// Whether the shard runs a process (as opposed to only shipping skills
+    /// or Pocket Contexts).
     pub fn has_process(&self) -> bool {
         self.entrypoint.is_some()
     }
@@ -305,8 +316,8 @@ impl ShardManifest {
         }
         match &self.entrypoint {
             Some(entrypoint) => check_relative("entrypoint", entrypoint, &mut errors),
-            None if self.skills.is_empty() => {
-                errors.push("a shard needs an `entrypoint`, `skills`, or both".to_owned());
+            None if self.skills.is_empty() && self.contexts.is_empty() => {
+                errors.push("a shard needs an `entrypoint`, `skills`, `contexts`, or a combination".to_owned());
             }
             None => {
                 if self.build.is_some() || !self.releases.is_empty() {
@@ -314,7 +325,8 @@ impl ShardManifest {
                 }
                 if !self.subscribes_to.is_empty() || !self.publishes_to.is_empty() {
                     errors.push(
-                        "topic permissions require an `entrypoint` (skill-only shards run no process)".to_owned(),
+                        "topic permissions require an `entrypoint` (skill-only and contexts-only shards run no process)"
+                            .to_owned(),
                     );
                 }
             }
@@ -330,6 +342,12 @@ impl ShardManifest {
         }
         for dir in &self.skills {
             check_relative("skills", dir, &mut errors);
+        }
+        if self.contexts.len() > MAX_CONTEXT_DIRS {
+            errors.push(format!("contexts has more than {MAX_CONTEXT_DIRS} entries"));
+        }
+        for dir in &self.contexts {
+            check_relative("contexts", dir, &mut errors);
         }
 
         for path in &self.permissions.filesystem.read {
@@ -400,8 +418,16 @@ impl ShardManifest {
             format!("subscribes to:   {}", topics(&self.subscribes_to)),
             format!("publishes to:    {}", topics(&self.publishes_to)),
             format!("agent skills:    {}", list(&self.skills)),
-            format!("runs a process:  {}", if self.has_process() { "yes" } else { "no (skills only)" }),
         ];
+        if !self.contexts.is_empty() {
+            report.push(format!("pocket contexts: {}", list(&self.contexts)));
+        }
+        let no_process = match (self.skills.is_empty(), self.contexts.is_empty()) {
+            (true, false) => "no (contexts only)",
+            (false, false) => "no (skills and contexts only)",
+            _ => "no (skills only)",
+        };
+        report.push(format!("runs a process:  {}", if self.has_process() { "yes" } else { no_process }));
         if let Runtime::Command(command) = &self.runtime {
             report.push(format!("runs with:       {} <entrypoint> (no shell)", command.join(" ")));
         }
@@ -512,6 +538,7 @@ mod tests {
         let schema: serde_json::Value = serde_json::from_str(include_str!("../shard.schema.json")).unwrap();
         let mut m = ShardManifest::from_json(SAMPLE).unwrap();
         m.purpose = Some("Audit".to_owned());
+        m.contexts = vec!["contexts".to_owned()];
         let written: serde_json::Value = serde_json::from_str(&m.to_json_pretty()).unwrap();
         for field in written.as_object().unwrap().keys() {
             assert!(schema["properties"].get(field).is_some(), "{field} is missing from shard.schema.json");
@@ -548,6 +575,40 @@ mod tests {
         let topics_without_process =
             r#"{ "name": "acme-skills", "version": "0.1.0", "skills": ["s"], "subscribes_to": ["file:changed"] }"#;
         assert!(ShardManifest::from_json(topics_without_process).is_err());
+    }
+
+    #[test]
+    fn contexts_only_shards() {
+        let json = r#"{ "name": "acme-backend", "version": "1.0.0", "license": "MIT", "contexts": ["contexts"] }"#;
+        let m = ShardManifest::from_json(json).unwrap();
+        assert!(!m.has_process());
+        assert_eq!(m.contexts, ["contexts"]);
+        let report = m.capability_report();
+        assert!(report.contains(&"pocket contexts: contexts".to_owned()));
+        assert!(report.contains(&"runs a process:  no (contexts only)".to_owned()));
+        let written: serde_json::Value = serde_json::from_str(&m.to_json_pretty()).unwrap();
+        assert_eq!(written["contexts"], serde_json::json!(["contexts"]));
+
+        let both = r#"{ "name": "acme", "version": "1.0.0", "skills": ["s"], "contexts": ["c"] }"#;
+        let both = ShardManifest::from_json(both).unwrap();
+        assert!(both.capability_report().contains(&"runs a process:  no (skills and contexts only)".to_owned()));
+    }
+
+    #[test]
+    fn contexts_are_checked_with_every_error_at_once() {
+        let json = r#"{ "name": "acme", "version": "1.0.0", "contexts": ["/abs", "../up"],
+            "subscribes_to": ["file:changed"] }"#;
+        let Err(ManifestError::Invalid(errors)) = ShardManifest::from_json(json) else { panic!() };
+        assert_eq!(errors.len(), 3, "{errors:?}");
+        assert!(errors.iter().any(|e| e.contains("topic permissions require an `entrypoint`")));
+        assert_eq!(errors.iter().filter(|e| e.contains("contexts")).count(), 3, "{errors:?}");
+
+        let dirs = (0..11).map(|n| format!("\"c{n}\"")).collect::<Vec<_>>().join(", ");
+        let many = format!(r#"{{ "name": "acme", "version": "1.0.0", "contexts": [{dirs}] }}"#);
+        let Err(ManifestError::Invalid(errors)) = ShardManifest::from_json(&many) else { panic!() };
+        assert_eq!(errors, ["contexts has more than 10 entries"]);
+        let ten = many.replace(", \"c10\"", "");
+        assert!(ShardManifest::from_json(&ten).is_ok());
     }
 
     #[test]
