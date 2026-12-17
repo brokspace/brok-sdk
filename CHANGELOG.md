@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `contexts` in `shard.json`: directories (relative to the shard) whose direct subfolders each hold a `POCKET.md` Pocket Context ([ADR 0045](https://github.com/brokspace/brok/blob/main/docs/adr/0045-pocket-context-format-and-scope.md)). Optional and additive: a shard now needs an `entrypoint`, `skills`, `contexts`, or a combination; each entry is checked like `skills` (relative, no `..`), at most 10 entries; topic permissions still need an `entrypoint`. `ShardManifest::contexts`, `capability_report` lines `pocket contexts:` and `runs a process:  no (contexts only)`, and `shard.schema.json` describe it. Manifests without `contexts` are read and written exactly as before (a compatibility test over the organization's shard manifests checks it); readers built on 0.7 or older refuse a manifest with `contexts` ([#68](https://github.com/brokspace/brok-sdk/issues/68)).
+
 ### Changed
 
 - License: now MIT only (a single `LICENSE` file, `license = "MIT"` in the manifests); releases up to v0.7.0 remain available under MIT OR Apache-2.0 ([#61](https://github.com/brokspace/brok-sdk/issues/61)).

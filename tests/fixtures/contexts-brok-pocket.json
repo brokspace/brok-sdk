@@ -1,0 +1,11 @@
+{
+  "$schema": "https://raw.githubusercontent.com/brokspace/brok-sdk/main/shard.schema.json",
+  "name": "brok-pocket",
+  "version": "0.1.0",
+  "description": "Pocket Contexts for dev environments (FDE, frontend, backend, AI, infra, data, design) and the train-pocket skill",
+  "authors": ["Brokspace contributors"],
+  "license": "MIT",
+  "brok": ">=0.29.0, <1.0.0",
+  "skills": ["skills"],
+  "contexts": ["contexts"]
+}

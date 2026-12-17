@@ -1,0 +1,61 @@
+{
+  "name": "brok-api-watch",
+  "version": "0.1.3",
+  "description": "Warns when an API change in a Meta Workspace member (OpenAPI, protobuf, GraphQL, routes) may affect the members that consume it, with citations",
+  "purpose": "Reads the workspace to compare API contract files with their previous state and to search the members that consume them. Writes its Markdown reports, and only those, under .brokspace/reports. No network.",
+  "authors": [
+    "Brokspace contributors"
+  ],
+  "license": "MIT",
+  "repository": "https://github.com/brokspace/brok-api-watch",
+  "brok": ">=0.22.0, <1.0.0",
+  "entrypoint": "bin/brok-api-watch",
+  "runtime": "native",
+  "permissions": {
+    "filesystem": {
+      "read": [
+        "."
+      ],
+      "write": [
+        ".brokspace/reports"
+      ]
+    },
+    "network": false
+  },
+  "subscribes_to": [
+    "file:changed"
+  ],
+  "publishes_to": [
+    "api:affected"
+  ],
+  "build": {
+    "command": [
+      "cargo",
+      "build",
+      "--release"
+    ],
+    "artifact": "target/release/brok-api-watch"
+  },
+  "releases": {
+    "linux-aarch64": {
+      "url": "https://github.com/brokspace/brok-api-watch/releases/download/v0.1.2/brok-api-watch-linux-aarch64",
+      "sha256": "1bbfbda02192d84197bea7d20f27b12fd5a16b41a69c1753c29f820813f83597"
+    },
+    "linux-x86_64": {
+      "url": "https://github.com/brokspace/brok-api-watch/releases/download/v0.1.2/brok-api-watch-linux-x86_64",
+      "sha256": "c6e7cd461e6f76c3cb270c66f3935725ca0ffb02189963ca91f4ff7f05e3617c"
+    },
+    "macos-aarch64": {
+      "url": "https://github.com/brokspace/brok-api-watch/releases/download/v0.1.2/brok-api-watch-macos-aarch64",
+      "sha256": "f6cbe197db57a74632456909758d08360f598569412afc811609a42d7fec6189"
+    },
+    "macos-x86_64": {
+      "url": "https://github.com/brokspace/brok-api-watch/releases/download/v0.1.2/brok-api-watch-macos-x86_64",
+      "sha256": "15094abaed82d04daf3b75b58ee319d441417d61b0f334a2fea7cf2c6dcaea3b"
+    },
+    "windows-x86_64": {
+      "url": "https://github.com/brokspace/brok-api-watch/releases/download/v0.1.2/brok-api-watch-windows-x86_64.exe",
+      "sha256": "af1733a8030e4750343bf5e824751a87acd6fde0c4bd295f90721eb1233da251"
+    }
+  }
+}

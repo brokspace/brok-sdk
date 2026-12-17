@@ -60,6 +60,14 @@
         "$ref": "#/$defs/relativePath"
       }
     },
+    "contexts": {
+      "type": "array",
+      "description": "Directories (relative to the shard) whose subfolders each contain a POCKET.md Pocket Context. Readers built on brok-sdk 0.7 or older refuse this field.",
+      "maxItems": 10,
+      "items": {
+        "$ref": "#/$defs/relativePath"
+      }
+    },
     "args": {
       "type": "array",
       "items": {
@@ -210,6 +218,11 @@
     {
       "required": [
         "skills"
+      ]
+    },
+    {
+      "required": [
+        "contexts"
       ]
     }
   ]
