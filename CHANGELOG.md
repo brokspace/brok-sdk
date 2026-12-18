@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `agents` in `shard.json`, the agent manifest kind: directories (relative to the shard) whose direct subfolders each hold an `AGENT.md` agent profile, a role an agent runtime can load ([brokspace/brok#83](https://github.com/brokspace/brok/issues/83)). Optional and additive: a shard now needs an `entrypoint`, `skills`, `contexts`, `agents`, or a combination; entries are checked like `contexts` (relative, no `..`, at most 10). `ShardManifest::agents`, the `capability_report` lines `agent profiles:` and `runs a process:  no (agents only)`, and `shard.schema.json` describe it. Manifests without `agents` are read and written exactly as before; readers built on 0.8 or older refuse a manifest with `agents`. The Hub does not accept agent packages from manifests yet.
+
 ## [0.8.0] - 2026-12-17
 
 ### Added
