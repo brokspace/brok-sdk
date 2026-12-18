@@ -81,6 +81,15 @@ pub struct ShardManifest {
     /// `contexts`: leave it out to support them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub contexts: Vec<String>,
+    /// Directories (relative to the shard) holding packaged agents: each
+    /// direct subfolder with an `AGENT.md` is one agent profile (a role an
+    /// agent runtime can load). A shard may ship only agents, or agents next
+    /// to skills, contexts or a process.
+    ///
+    /// Optional. Readers built on `brok-sdk` 0.8 or older refuse a manifest
+    /// with `agents`: leave it out to support them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub agents: Vec<String>,
     /// Extra command line arguments.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub args: Vec<String>,
@@ -168,6 +177,8 @@ impl<'de> Deserialize<'de> for Runtime {
 const MAX_RUNTIME_ENTRIES: usize = 8;
 /// The most entries `contexts` may have.
 const MAX_CONTEXT_DIRS: usize = 10;
+/// The most entries `agents` may have.
+const MAX_AGENT_DIRS: usize = 10;
 /// Longest entry of a runtime command.
 const MAX_RUNTIME_ENTRY: usize = 64;
 
@@ -316,8 +327,9 @@ impl ShardManifest {
         }
         match &self.entrypoint {
             Some(entrypoint) => check_relative("entrypoint", entrypoint, &mut errors),
-            None if self.skills.is_empty() && self.contexts.is_empty() => {
-                errors.push("a shard needs an `entrypoint`, `skills`, `contexts`, or a combination".to_owned());
+            None if self.skills.is_empty() && self.contexts.is_empty() && self.agents.is_empty() => {
+                errors
+                    .push("a shard needs an `entrypoint`, `skills`, `contexts`, `agents`, or a combination".to_owned());
             }
             None => {
                 if self.build.is_some() || !self.releases.is_empty() {
@@ -348,6 +360,12 @@ impl ShardManifest {
         }
         for dir in &self.contexts {
             check_relative("contexts", dir, &mut errors);
+        }
+        if self.agents.len() > MAX_AGENT_DIRS {
+            errors.push(format!("agents has more than {MAX_AGENT_DIRS} entries"));
+        }
+        for dir in &self.agents {
+            check_relative("agents", dir, &mut errors);
         }
 
         for path in &self.permissions.filesystem.read {
@@ -422,12 +440,23 @@ impl ShardManifest {
         if !self.contexts.is_empty() {
             report.push(format!("pocket contexts: {}", list(&self.contexts)));
         }
-        let no_process = match (self.skills.is_empty(), self.contexts.is_empty()) {
-            (true, false) => "no (contexts only)",
-            (false, false) => "no (skills and contexts only)",
-            _ => "no (skills only)",
+        if !self.agents.is_empty() {
+            report.push(format!("agent profiles:  {}", list(&self.agents)));
+        }
+        let no_process = match (self.skills.is_empty(), self.contexts.is_empty(), self.agents.is_empty()) {
+            (_, _, false) => {
+                let kinds: Vec<&str> = [(!self.skills.is_empty(), "skills"), (!self.contexts.is_empty(), "contexts")]
+                    .into_iter()
+                    .filter_map(|(has, kind)| has.then_some(kind))
+                    .chain(["agents"])
+                    .collect();
+                format!("no ({} only)", kinds.join(" and "))
+            }
+            (true, false, true) => "no (contexts only)".to_owned(),
+            (false, false, true) => "no (skills and contexts only)".to_owned(),
+            _ => "no (skills only)".to_owned(),
         };
-        report.push(format!("runs a process:  {}", if self.has_process() { "yes" } else { no_process }));
+        report.push(format!("runs a process:  {}", if self.has_process() { "yes".to_owned() } else { no_process }));
         if let Runtime::Command(command) = &self.runtime {
             report.push(format!("runs with:       {} <entrypoint> (no shell)", command.join(" ")));
         }
@@ -539,6 +568,7 @@ mod tests {
         let mut m = ShardManifest::from_json(SAMPLE).unwrap();
         m.purpose = Some("Audit".to_owned());
         m.contexts = vec!["contexts".to_owned()];
+        m.agents = vec!["agents".to_owned()];
         let written: serde_json::Value = serde_json::from_str(&m.to_json_pretty()).unwrap();
         for field in written.as_object().unwrap().keys() {
             assert!(schema["properties"].get(field).is_some(), "{field} is missing from shard.schema.json");
@@ -564,6 +594,19 @@ mod tests {
 
     #[test]
     fn skill_only_shards() {
+        let agents = r#"{ "name": "acme-agents", "version": "0.1.0", "agents": ["agents"] }"#;
+        let a: ShardManifest = serde_json::from_str(agents).unwrap();
+        a.validate().unwrap();
+        assert_eq!(a.agents, ["agents"]);
+        assert!(a.capability_report().iter().any(|l| l == "agent profiles:  agents"));
+        assert!(a.capability_report().iter().any(|l| l == "runs a process:  no (agents only)"));
+        let mut bad = a.clone();
+        bad.agents = vec!["../x".to_owned()];
+        assert!(bad.validate().is_err());
+        bad.agents = (0..11).map(|i| format!("a{i}")).collect();
+        assert!(bad.validate().is_err());
+        assert!(!serde_json::to_string(&ShardManifest { agents: vec![], ..a }).unwrap().contains("\"agents\""));
+
         let json = r#"{ "name": "acme-skills", "version": "0.1.0", "skills": ["skills"] }"#;
         let m = ShardManifest::from_json(json).unwrap();
         assert!(!m.has_process());
