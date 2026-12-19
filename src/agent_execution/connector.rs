@@ -194,24 +194,40 @@ impl ConnectorRegistry {
     }
 
     /// What an agent is given for the connector `id`: its server and its
-    /// read-only tools. Tools that change things are never handed over (edit
-    /// mode, the only one where they could be approved, is not offered).
+    /// read-only tools. Same as [`hand_with`](Self::hand_with) with no write
+    /// tool approved.
     pub fn hand(&self, id: &str) -> Result<Handed, String> {
+        self.hand_with(id, &[])
+    }
+
+    /// What an agent is given for the connector `id`: its server, its
+    /// read-only tools, and the tools that change things named in
+    /// `approved_writes` (each approved for this task). An approved name the
+    /// connector does not have is an error.
+    pub fn hand_with(&self, id: &str, approved_writes: &[String]) -> Result<Handed, String> {
         let connector = self.get(id).ok_or_else(|| format!("no connector called `{id}` is registered"))?;
         let server = connector.mcp_server().ok_or_else(|| format!("connector `{id}` cannot be handed to an agent"))?;
-        let tools: Vec<String> =
-            self.describe(id).into_iter().filter(|tool| tool.read_only).map(|tool| tool.name).collect();
-        if tools.is_empty() {
+        let described = self.describe(id);
+        if let Some(unknown) = approved_writes.iter().find(|name| !described.iter().any(|tool| &tool.name == *name)) {
+            return Err(format!("connector `{id}` has no tool `{unknown}`"));
+        }
+        let mut tools: Vec<String> =
+            described.iter().filter(|tool| tool.read_only).map(|tool| tool.name.clone()).collect();
+        if tools.is_empty() && approved_writes.is_empty() {
             return Err(format!(
                 "connector `{id}` has no read-only tool: list the ones that only read in `read_only_tools`"
             ));
+        }
+        for tool in described.into_iter().filter(|tool| !tool.read_only && approved_writes.contains(&tool.name)) {
+            tools.push(tool.name);
         }
         Ok(Handed { id: id.to_owned(), server, tools })
     }
 
     /// Whether `authorized` lets the agent call `tool` of `connector`: the
     /// connector was named by the policy and the tool exists, and a tool that
-    /// is not read-only also needs an edit-capable, approved run.
+    /// is not read-only also needs an edit run with the write approval and
+    /// `connector/tool` in [`Policy::approved_tools`](super::policy::Policy::approved_tools).
     pub fn check_call(&self, authorized: &Authorized, connector: &str, tool: &str) -> Result<(), String> {
         let policy = authorized.policy();
         if !authorized.allows(ToolClass::Connector) || !policy.connectors.iter().any(|id| id == connector) {
@@ -224,6 +240,9 @@ impl ConnectorRegistry {
             .ok_or_else(|| format!("connector `{connector}` has no tool `{tool}`"))?;
         if !spec.read_only && (policy.mode != Mode::Edit || !policy.approved.contains(&Gate::Write)) {
             return Err(format!("`{tool}` changes things: it needs an edit run with the write approval"));
+        }
+        if !spec.read_only && !policy.approved_tools.contains(&format!("{connector}/{tool}")) {
+            return Err(format!("`{tool}` changes things: approve `{connector}/{tool}` for this task"));
         }
         Ok(())
     }
@@ -327,12 +346,22 @@ mod tests {
     }
 
     fn authorized(registry: &ConnectorRegistry, mode: Mode, approved: &[Gate]) -> (Authorized, tempfile::TempDir) {
+        authorized_with(registry, mode, approved, &[])
+    }
+
+    fn authorized_with(
+        registry: &ConnectorRegistry,
+        mode: Mode,
+        approved: &[Gate],
+        tools: &[&str],
+    ) -> (Authorized, tempfile::TempDir) {
         let dir = tempfile::tempdir().unwrap();
         let mut policy = Policy::read_only(Level::Autonomous, scope(dir.path()));
         policy.mode = mode;
         policy.allowed_tools = BTreeSet::from([ToolClass::Read, ToolClass::Connector]);
         policy.connectors = vec!["github".into()];
         policy.approved = approved.iter().copied().collect();
+        policy.approved_tools = tools.iter().map(|t| (*t).to_owned()).collect();
         let mut caps = connector_capabilities();
         caps.modes.insert(Mode::Edit);
         (authorize("fake", &caps, &policy, &task(), registry).unwrap(), dir)
@@ -402,7 +431,37 @@ mod tests {
         assert!(registry.check_call(&read_only_run, "github", "nope").unwrap_err().contains("no tool"));
         assert!(registry.check_call(&read_only_run, "jira", "search").unwrap_err().contains("does not allow"));
         let (edit_run, _dir) = authorized(&registry, Mode::Edit, &[Gate::Connector, Gate::Write]);
-        assert!(registry.check_call(&edit_run, "github", "create_issue").is_ok());
+        let refused = registry.check_call(&edit_run, "github", "create_issue").unwrap_err();
+        assert!(refused.contains("approve `github/create_issue`"), "{refused}");
+        assert!(!edit_run.connectors()[0].tools.contains(&"create_issue".to_owned()), "not handed unless approved");
+        let (approved, _dir) =
+            authorized_with(&registry, Mode::Edit, &[Gate::Connector, Gate::Write], &["github/create_issue"]);
+        assert!(registry.check_call(&approved, "github", "create_issue").is_ok());
+        assert!(approved.connectors()[0].tools.contains(&"create_issue".to_owned()));
+        assert!(registry.hand_with("github", &["nope".to_owned()]).unwrap_err().contains("no tool `nope`"));
+    }
+
+    #[test]
+    fn approved_tools_need_edit_mode_a_named_connector_and_the_right_shape() {
+        let registry = registry(true);
+        let dir = tempfile::tempdir().unwrap();
+        let mut policy = Policy::read_only(Level::Autonomous, scope(dir.path()));
+        policy.allowed_tools = BTreeSet::from([ToolClass::Read, ToolClass::Connector]);
+        policy.connectors = vec!["github".into()];
+        policy.approved = BTreeSet::from([Gate::Connector, Gate::Write]);
+        let mut caps = connector_capabilities();
+        caps.modes.insert(Mode::Edit);
+        let check = |policy: &Policy| authorize("fake", &caps, policy, &task(), &registry);
+        policy.approved_tools = BTreeSet::from(["github/create_issue".to_owned()]);
+        assert!(matches!(check(&policy), Err(Refusal::InvalidPolicy(m)) if m.contains("edit mode")));
+        policy.mode = Mode::Edit;
+        assert!(check(&policy).is_ok());
+        for bad in ["create_issue", "/create_issue", "github/", "jira/create"] {
+            policy.approved_tools = BTreeSet::from([bad.to_owned()]);
+            assert!(matches!(check(&policy), Err(Refusal::InvalidPolicy(_))), "{bad}");
+        }
+        policy.approved_tools = BTreeSet::from(["github/nope".to_owned()]);
+        assert!(matches!(check(&policy), Err(Refusal::InvalidPolicy(m)) if m.contains("no tool")));
     }
 
     #[tokio::test]

@@ -2,7 +2,7 @@
 //! function ([`authorize`]) that turns it into an [`Authorized`] a provider
 //! accepts.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use super::connector::{ConnectorRegistry, Handed};
@@ -154,6 +154,11 @@ pub struct Policy {
     pub budget: Budget,
     /// Approvals the user already gave for this task.
     pub approved: BTreeSet<Gate>,
+    /// Connector tools that change things, approved one by one for this task
+    /// as `connector/tool`. Only in edit mode, and only for connectors the
+    /// policy names; every other connector tool that is not read-only stays
+    /// out of the agent's reach.
+    pub approved_tools: BTreeSet<String>,
     /// The user approved the plan of the task (what [`Requirement::UnlessPlanApproved`] waits for).
     pub plan_approved: bool,
     /// Accept a provider that is only told where to work
@@ -173,6 +178,7 @@ impl Policy {
             connectors: Vec::new(),
             budget: Budget::default(),
             approved: BTreeSet::new(),
+            approved_tools: BTreeSet::new(),
             plan_approved: false,
             accept_advisory_scope: false,
         }
@@ -276,7 +282,8 @@ impl Authorized {
         text.push_str(if policy.mode.is_read_only() {
             "Do not create, change or delete any file, and run nothing that changes anything.\n"
         } else {
-            "You may change files inside the scope only.\n"
+            "You may change files inside the scope only. Your changes are a proposal: the user reviews the diff and \
+             nothing is applied without their approval.\n"
         });
         if policy.mode == Mode::Plan {
             text.push_str(
@@ -397,9 +404,23 @@ pub fn authorize(
     if !policy.connectors.is_empty() && !policy.allowed_tools.contains(&ToolClass::Connector) {
         return Err(invalid("connectors need the `connector` tool class".into()));
     }
+    let mut writes: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    for entry in &policy.approved_tools {
+        let Some((connector, tool)) = entry.split_once('/').filter(|(c, t)| !c.is_empty() && !t.is_empty()) else {
+            return Err(invalid(format!("`{entry}` is not `connector/tool`")));
+        };
+        if policy.mode != Mode::Edit {
+            return Err(invalid(format!("`{entry}` changes things: connector write tools need edit mode")));
+        }
+        if !policy.connectors.iter().any(|id| id == connector) {
+            return Err(invalid(format!("`{entry}` names a connector the policy does not")));
+        }
+        writes.entry(connector).or_default().push(tool.to_owned());
+    }
     let mut handed = Vec::new();
     for id in &policy.connectors {
-        handed.push(connectors.hand(id).map_err(invalid)?);
+        let approved = writes.get(id.as_str()).map(Vec::as_slice).unwrap_or(&[]);
+        handed.push(connectors.hand_with(id, approved).map_err(invalid)?);
     }
 
     if !capabilities.modes.contains(&policy.mode) {
