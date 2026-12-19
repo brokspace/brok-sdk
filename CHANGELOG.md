@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `agent_execution`: the contract for agent-execution providers, moved from brok-agent so a shard can implement a provider ([brokspace/brok-agent#194](https://github.com/brokspace/brok-agent/issues/194), brok-agent ADR 0001). `AgentProvider` (`id`, `detect`, `run`), `Capabilities`, `Mode`, `ToolClass`, `Scope`, `Task`, `Cancel`, the policy envelope (`Level`, `Gate`, `Budget`, `Policy`, `Refusal`, `authorize`), the normalized `Event`s and the `Recorder` that builds a `TaskResult`, the `ToolConnector` slot, and the `brok-agent-events` JSON lines (`wire::parse_line`, `wire::to_line`). `Authorized` has private fields and only `authorize` builds it, so a provider in another crate can read the envelope but not forge one. Secret masking is injected (`Redactor`), so the SDK takes no redaction rules of its own. Additive: no new dependency, nothing in the wire protocol or the manifest changes.
+
 ## [0.9.0] - 2026-12-19
 
 ### Added
