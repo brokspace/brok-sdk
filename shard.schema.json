@@ -68,6 +68,14 @@
         "$ref": "#/$defs/relativePath"
       }
     },
+    "agents": {
+      "type": "array",
+      "description": "Directories (relative to the shard) whose subfolders each contain an AGENT.md agent profile. Optional. Readers built on brok-sdk 0.8 or older refuse this field.",
+      "maxItems": 10,
+      "items": {
+        "$ref": "#/$defs/relativePath"
+      }
+    },
     "args": {
       "type": "array",
       "items": {
@@ -223,6 +231,11 @@
     {
       "required": [
         "contexts"
+      ]
+    },
+    {
+      "required": [
+        "agents"
       ]
     }
   ]
