@@ -287,7 +287,8 @@ impl Authorized {
         });
         if policy.mode == Mode::Plan {
             text.push_str(
-                "Answer with a numbered plan of the changes you would make, file by file; make none of them.\n",
+                "Read and search the repositories below as much as you need (that is allowed and expected), \
+                 then answer with a numbered plan of the changes you would make, file by file; make none of them.\n",
             );
         }
         text.push_str(&format!("Meta Workspace: {}. Work only in these repositories:\n", policy.scope.workspace));
@@ -511,6 +512,21 @@ pub(crate) mod tests {
 
     fn authorize_with(policy: &Policy, capabilities: &Capabilities) -> Result<Authorized, Refusal> {
         authorize("fake", capabilities, policy, &task(), &ConnectorRegistry::empty())
+    }
+
+    #[test]
+    fn a_plan_prompt_says_reading_is_allowed() {
+        // A real Codex plan run answered without reading the repository
+        // until the prompt said reading was allowed (brok-agent#194).
+        let dir = tempfile::tempdir().unwrap();
+        let mut policy = Policy::read_only(Level::Guided, scope(dir.path()));
+        policy.mode = Mode::Plan;
+        let mut caps = capabilities();
+        caps.modes.insert(Mode::Plan);
+        let prompt = authorize("fake", &caps, &policy, &task(), &ConnectorRegistry::empty())
+            .unwrap()
+            .prompt(crate::agent_execution::event::no_redaction);
+        assert!(prompt.contains("Read and search the repositories") && prompt.contains("numbered plan"), "{prompt}");
     }
 
     #[test]
