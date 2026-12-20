@@ -6,6 +6,12 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-20
+
+### Fixed
+
+- agent_execution: the plan-mode prompt says reading and searching the repositories is allowed; a real Codex plan run answered without reading them (brokspace/brok-agent#194).
+
 ## [0.10.0] - 2026-12-20
 
 ### Added
