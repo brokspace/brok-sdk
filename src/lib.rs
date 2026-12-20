@@ -11,6 +11,8 @@
 //! - [`manifest`]: the `shard.json` schema and its validation rules.
 //! - [`guard`]: cooperative path checks for a shard's own code (not a
 //!   security boundary).
+//! - [`agent_execution`]: the contract for agent-execution providers, so a
+//!   shard can hand a bounded task to a coding agent.
 //! - [`client`]: an async client that connects to the bus, with pub/sub and
 //!   request/reply helpers.
 //! - [`transport`] / [`codec`]: the cross-platform IPC transport (Unix domain
@@ -32,6 +34,7 @@
 //! # }
 //! ```
 
+pub mod agent_execution;
 pub mod client;
 pub mod codec;
 pub mod env;
