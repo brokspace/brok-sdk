@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/brokspace-on-dark.svg">
-    <img src=".github/assets/brokspace.svg" alt="Brokspace" height="44">
+    <img src="https://raw.githubusercontent.com/brokspace/brok-sdk/staging/.github/assets/brokspace.svg" alt="Brokspace" height="44">
   </picture>
 </p>
 # brok-sdk
@@ -15,7 +15,7 @@ to join the local event bus.
 
 ```toml
 [dependencies]
-brok-sdk = "0.3"
+brok-sdk = "0.10"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
@@ -50,19 +50,19 @@ automation (`brok shard new my-shard`).
 ## Other languages
 
 The protocol is language-neutral: length-prefixed JSON frames over a Unix domain socket or a Windows named
-pipe, with the endpoint and token in the environment. It is specified in [docs/protocol.md](docs/protocol.md),
-including the Windows named pipe, and the [conformance suite](conformance/README.md) checks an implementation
+pipe, with the endpoint and token in the environment. It is specified in [docs/protocol.md](https://github.com/brokspace/brok-sdk/blob/staging/docs/protocol.md),
+including the Windows named pipe, and the [conformance suite](https://github.com/brokspace/brok-sdk/blob/staging/conformance/README.md) checks an implementation
 in any language:
 
 ```sh
 cargo run --example conformance -- <your program>
 ```
 
-This crate is the Rust SDK. There are thin SDKs for [TypeScript](sdks/typescript/README.md),
-[Python](sdks/python/README.md) and [Java](sdks/java/README.md) in [`sdks/`](sdks/README.md). The TypeScript SDK is
+This crate is the Rust SDK. There are thin SDKs for [TypeScript](https://github.com/brokspace/brok-sdk/blob/staging/sdks/typescript/README.md),
+[Python](https://github.com/brokspace/brok-sdk/blob/staging/sdks/python/README.md) and [Java](https://github.com/brokspace/brok-sdk/blob/staging/sdks/java/README.md) in [`sdks/`](https://github.com/brokspace/brok-sdk/blob/staging/sdks/README.md). The TypeScript SDK is
 on npm (`npm install @brokspace/sdk`); Python and Java are not yet on PyPI and Maven Central, so install them from
 the repository. To speak the protocol without them, see the reference shards in
-[`conformance/clients`](conformance/clients) and the
+[`conformance/clients`](https://github.com/brokspace/brok-sdk/tree/staging/conformance/clients) and the
 [guide](https://github.com/brokspace/brok/blob/staging/docs/shards-other-languages.md).
 
 ## What is inside
@@ -72,11 +72,12 @@ the repository. To speak the protocol without them, see the reference shards in
 | `client` | `BrokClient`: connect, subscribe, publish, `request`/`reply`, typed `call` |
 | `payload` | Typed payloads for the well-known topics (`FileChanged`, `SearchRequest`, `AskRequest`, …) and the `Payload` trait for your own |
 | `event` / `topic` | The event envelope and topic/pattern validation (`file:*`, `agent:ask.*`) |
-| `manifest` | `ShardManifest`: parse, validate (all errors at once), capability report |
+| `manifest` | `ShardManifest` (entrypoint, `skills`, `contexts`, `agents`): parse, validate (all errors at once), capability report |
 | `guard` | `Guard`: keep your own file access inside the declared paths ([not a security boundary](#guardrails)) |
 | `frame` / `codec` | Wire format: length-prefixed JSON frames, 16 MiB cap |
 | `transport` | Unix domain sockets / Windows named pipes behind one API |
 | `env` | Environment variables set by `brok run` |
+| `agent_execution` | The contract for agent-execution providers (`AgentProvider`, the policy envelope, normalized events, connectors), so a shard can run a coding agent for brok-agent |
 
 ## Request / reply
 
@@ -146,4 +147,4 @@ bump it together with the crate's major version.
 
 ## License
 
-Licensed under the [MIT license](LICENSE). Releases up to v0.7.0 remain available under `MIT OR Apache-2.0`.
+Licensed under the [MIT license](https://github.com/brokspace/brok-sdk/blob/staging/LICENSE). Releases up to v0.7.0 remain available under `MIT OR Apache-2.0`.
