@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-22
+
 ### Changed
 
 - README: the logo and links use absolute GitHub URLs so they work on crates.io; the example depends on `brok-sdk = "0.10"` and the module table lists `agent_execution` and the `skills`, `contexts` and `agents` manifest fields (#81).
