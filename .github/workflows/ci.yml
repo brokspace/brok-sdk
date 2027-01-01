@@ -46,7 +46,7 @@ jobs:
         run: cargo clippy --all-targets -- -D warnings
       - name: Test
         run: cargo test
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.x"
       - uses: actions/setup-node@v7
@@ -80,7 +80,7 @@ jobs:
           sdks/test.sh java
           sdks/test.sh python
           sdks/test.sh typescript
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.10"
       - uses: actions/setup-node@v7
